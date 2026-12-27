@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "apex-free-intelligence"
+version = "0.1.0"
+description = "Local public-market evidence and shadow research extension for Apex Predator X"
+readme = "README.md"
+requires-python = ">=3.11"
+license = {text = "MIT"}
+dependencies = [
+  "fastapi>=0.115,<1",
+  "uvicorn>=0.30,<1",
+  "websockets>=14,<17",
+  "httpx>=0.27,<1",
+]
+
+[project.optional-dependencies]
+socks = ["httpx[socks]>=0.27,<1"]
+
+[project.scripts]
+apex-intel = "apex_intel.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["apex_intel*"]
+
+[tool.setuptools.package-data]
+apex_intel = ["static/*"]

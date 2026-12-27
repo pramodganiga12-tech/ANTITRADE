@@ -1,0 +1,26 @@
+{
+  "verification_date": "2026-12-27",
+  "duration_seconds": 18.017,
+  "candles": [
+    {
+      "symbol": "BTC/USDT",
+      "event_id": "binance:candle:BTCUSDT:1m:1798341600000",
+      "interval_ms": 60000,
+      "closed": true,
+      "validated": true,
+      "received_ts_ms": 1798341660145
+    },
+    {
+      "symbol": "ETH/USDT",
+      "event_id": "binance:candle:ETHUSDT:1m:1798341600000",
+      "interval_ms": 60000,
+      "closed": true,
+      "validated": true,
+      "received_ts_ms": 1798341660145
+    }
+  ],
+  "errors": [],
+  "both_instruments_verified": true,
+  "strategy_search_executed": false,
+  "raw_market_database_retained": false
+}

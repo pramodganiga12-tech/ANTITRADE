@@ -1,0 +1,120 @@
+{
+  "verification_date": "2026-12-27",
+  "duration_seconds": 30.184,
+  "http_status": 200,
+  "mode": "shadow",
+  "runtime_status": "running",
+  "fatal_error": null,
+  "feeds": [
+    {
+      "venue": "binance",
+      "enabled": true,
+      "status": "live",
+      "last_received_ts_ms": 1798341624134,
+      "last_event_ts_ms": 1798341624134,
+      "transport_lag_ms": null,
+      "events": 291,
+      "last_error": null,
+      "metadata_verified": true,
+      "last_metadata_ts_ms": 1798341597893,
+      "age_ms": 2
+    },
+    {
+      "venue": "delta",
+      "enabled": true,
+      "status": "live",
+      "last_received_ts_ms": 1798341624066,
+      "last_event_ts_ms": 1798341623805,
+      "transport_lag_ms": 261,
+      "events": 203,
+      "last_error": null,
+      "metadata_verified": true,
+      "last_metadata_ts_ms": 1798341604200,
+      "age_ms": 70
+    }
+  ],
+  "pipeline": {
+    "processed": 499,
+    "duplicates": 0,
+    "queue_depth": 0,
+    "queue_capacity": 10000,
+    "backpressure_events": 0
+  },
+  "maximum_sampled_queue_depth": 0,
+  "candidates": [
+    {
+      "venue": "binance",
+      "symbol": "BTC/USDT",
+      "quality": "warming_up",
+      "state": "RADAR",
+      "blockers": [
+        "observation_warmup",
+        "baseline_warmup"
+      ]
+    },
+    {
+      "venue": "binance",
+      "symbol": "ETH/USDT",
+      "quality": "warming_up",
+      "state": "RADAR",
+      "blockers": [
+        "observation_warmup",
+        "baseline_warmup"
+      ]
+    },
+    {
+      "venue": "delta",
+      "symbol": "BTC/USD:PERP",
+      "quality": "warming_up",
+      "state": "RADAR",
+      "blockers": [
+        "insufficient_trades",
+        "observation_warmup",
+        "baseline_warmup"
+      ]
+    },
+    {
+      "venue": "delta",
+      "symbol": "ETH/USD:PERP",
+      "quality": "warming_up",
+      "state": "RADAR",
+      "blockers": [
+        "insufficient_trades",
+        "observation_warmup",
+        "baseline_warmup"
+      ]
+    }
+  ],
+  "alerts": 0,
+  "paper_fills": 0,
+  "historical_strategy_search_enabled": false,
+  "peak_process_rss_mib": 64.82,
+  "validation_scope": "Short actual public-feed \u2192 journal \u2192 evidence \u2192 FastAPI smoke; cloud machine, not user hardware or sustained reliability test",
+  "persisted_database": {
+    "schema_version": 2,
+    "event_count": 499,
+    "first_event_ts_ms": 1798341597893,
+    "last_event_ts_ms": 1798341624134,
+    "first_received_ts_ms": 1798341597893,
+    "last_received_ts_ms": 1798341624134,
+    "by_kind": {
+      "book": 114,
+      "quality": 3,
+      "ticker": 8,
+      "trade": 372,
+      "universe": 2
+    },
+    "by_venue": {
+      "binance": 293,
+      "delta": 206
+    },
+    "by_source": {
+      "live": 499
+    },
+    "signal_count": 0,
+    "paper_trade_count": 0,
+    "research_event_count": 0,
+    "database_bytes": 1134592
+  },
+  "raw_market_database_retained": false
+}

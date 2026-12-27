@@ -18,22 +18,39 @@ def validate_settings(settings: Settings) -> Settings:
         raise ValueError("The local dashboard must bind to localhost")
     if not isinstance(settings.database_path, str) or not settings.database_path.strip():
         raise ValueError("database_path must be a nonempty local path")
-    for name in ("enable_binance", "enable_delta"):
+    for name in ("enable_binance", "enable_delta", "enable_advanced_intelligence",
+                 "enable_history_seed", "enable_discovery", "enable_dex_discovery",
+                 "auto_rotate_symbols", "enable_autonomous_research"):
         if type(getattr(settings, name)) is not bool:
             raise ValueError(f"{name} must be true or false")
     ranges = {
-        "port": (1024, 65535), "max_symbols": (1, 50),
+        "port": (1024, 65535),
         "stale_after_ms": (1000, 300000), "max_event_lag_ms": (0, 60000),
         "max_clock_skew_ms": (0, 10000), "feature_window_seconds": (10, 3600),
         "baseline_window_seconds": (60, 86400), "min_trades": (3, 20000),
         "min_window_seconds": (1, 3600), "queue_capacity": (100, 100000),
         "paper_max_positions": (1, 100), "retention_days": (1, 3650),
         "disk_stop_mb": (64, 100000), "database_max_mb": (64, 1000000),
+        "indicator_bars": (80, 5000), "discovery_page_size": (1, 1000),
+        "discovery_interval_seconds": (60, 86400), "rotation_interval_seconds": (120, 86400),
+        "research_interval_seconds": (60, 86400),
+        "liquidity_window_seconds": (10, 3600), "liquidity_alert_cooldown_seconds": (10, 86400),
     }
     for name, (lo, hi) in ranges.items():
         value = getattr(settings, name)
         if type(value) is not int or not lo <= value <= hi:
             raise ValueError(f"{name} must be an integer from {lo} to {hi}")
+    # These are operating budgets, not permanent limits on the catalogue or trials.
+    for name in ("max_symbols", "discovery_request_budget", "research_trials_per_cycle",
+                 "research_bar_budget", "research_validation_bar_budget", "research_min_trades", "research_min_paper_observations"):
+        if type(getattr(settings, name)) is not int or getattr(settings, name) < 1:
+            raise ValueError(f"{name} must be a positive integer")
+    if settings.auto_rotate_symbols and not settings.enable_discovery:
+        raise ValueError("Automatic rotation requires discovery")
+    if settings.research_min_trades < 10 or settings.research_min_paper_observations < 20:
+        raise ValueError("Research requires at least 10 historical trades and 20 prospective observations")
+    if settings.auto_rotate_symbols and settings.rotation_interval_seconds < settings.baseline_window_seconds:
+        raise ValueError("rotation_interval_seconds must allow a full baseline warm-up")
     for name, lo, hi, inclusive in [
         ("paper_initial_cash", 0, 1e9, False), ("paper_order_quote", 0, 1e7, False),
         ("paper_fee_bps", 0, 1000, True), ("paper_slippage_bps", 0, 1000, True),
@@ -78,6 +95,8 @@ def load_settings(path: str | Path | None = None, *, offline: bool = False) -> S
     settings = Settings(**data)
     if offline:
         settings.enable_binance = settings.enable_delta = False
+        settings.enable_history_seed = settings.enable_discovery = settings.enable_dex_discovery = False
+        settings.auto_rotate_symbols = settings.enable_autonomous_research = False
     return validate_settings(settings)
 
 

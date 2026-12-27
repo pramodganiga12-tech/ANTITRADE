@@ -4,7 +4,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 from collections import Counter
-from dataclasses import asdict
+from dataclasses import asdict, replace
 import importlib.metadata
 import json
 import logging
@@ -82,10 +82,42 @@ def parser() -> argparse.ArgumentParser:
     check.add_argument("--seconds",type=int,choices=range(1,61),metavar="1..60",default=12)
     universe = sub.add_parser("discover",help="Read current exchange instrument listings")
     universe.add_argument("--venue",choices=["binance","delta","all"],default="all")
+    for name, help_text in (("scanner", "Read the persistent CEX/DEX discovery catalogue"),
+                            ("scan-markets", "Collect one bounded public discovery cycle"),
+                            ("market-schedule", "Preview a fair active-stream allocation")):
+        p = sub.add_parser(name, help=help_text)
+        p.add_argument("--config", type=Path)
+        p.add_argument("--database", default=None)
+        if name == "scanner":
+            p.add_argument("--venue")
+            p.add_argument("--query", default="")
+            p.add_argument("--limit", type=int, default=None)
+            p.add_argument("--offset", type=int, default=0)
+    for name, help_text in (("strategies", "List extensible strategy families and registered hypotheses"),
+                            ("hypothesize", "Persist budgeted hypotheses without evaluating history"),
+                            ("strategy-status", "Read research governance and lifecycle counts"),
+                            ("experiments", "Read experiment history, versions and audit records"),
+                            ("research-cycle", "Run an opted-in research cycle only after the real-data gate passes"),
+                            ("promote", "Review prospective evidence and request shadow-champion promotion"),
+                            ("retire", "Retire a shadow model version with an audit reason"),
+                            ("rollback", "Restore an eligible previously validated shadow champion")):
+        p = sub.add_parser(name, help=help_text)
+        p.add_argument("--config", type=Path)
+        p.add_argument("--database", default=None)
+        if name in {"strategies", "experiments"}:
+            p.add_argument("--limit", type=int, default=100)
+            p.add_argument("--offset", type=int, default=0)
+        if name == "hypothesize":
+            p.add_argument("--count", type=int, default=4)
+        if name in {"promote", "retire", "rollback"}:
+            p.add_argument("version_id")
+        if name in {"retire", "rollback"}:
+            p.add_argument("--reason", required=True)
     status = sub.add_parser("database-status",help="Inspect counts and coverage in an existing database")
     status.add_argument("--database",default="data/apex.sqlite3")
     quality = sub.add_parser("research-quality",help="Validate a real dataset; never train or search strategies")
     quality.add_argument("--database",default="data/apex.sqlite3")
+    quality.add_argument("--scan-budget",type=int,default=100000,help="Positive candle-validation work budget; partial scans always fail closed")
     imp = sub.add_parser("import-candles",help="Atomically import observed closed candles from a CSV")
     imp.add_argument("csv",type=Path)
     imp.add_argument("--database",default="data/apex.sqlite3")
@@ -105,7 +137,7 @@ def parser() -> argparse.ArgumentParser:
     replay.add_argument("--database",default="data/apex.sqlite3")
     replay.add_argument("--venue")
     replay.add_argument("--symbol")
-    replay.add_argument("--kind",choices=["trade","book","candle","ticker","quality","universe"])
+    replay.add_argument("--kind",choices=["trade","book","candle","history_candle","ticker","quality","universe"])
     replay.add_argument("--as-of-ms",type=int)
     replay.add_argument("--start-ms",type=int)
     replay.add_argument("--limit",type=int,default=1000)
@@ -152,6 +184,53 @@ def main(argv: list[str] | None = None) -> int:
             result = asyncio.run(discover(args.venue))
             output(result)
             if any("error" in value for value in result["venues"].values()): return 2
+        elif args.command in {"scanner", "scan-markets", "market-schedule"}:
+            from .discovery import DiscoveryStore, sidecar_path
+            from .storage import EventStore
+            settings = load_settings(args.config)
+            if args.database:
+                settings = replace(settings, database_path=args.database)
+            with DiscoveryStore(sidecar_path(settings.database_path, "discovery")) as catalogue:
+                if args.command == "scanner":
+                    output(catalogue.page(venue=args.venue, query=args.query, limit=args.limit if args.limit is not None else settings.discovery_page_size, offset=args.offset))
+                elif args.command == "market-schedule":
+                    enabled = [v for v in ("binance", "delta") if getattr(settings, "enable_" + v)]
+                    output(catalogue.schedule(settings.max_symbols, {v: getattr(settings, v + "_symbols") for v in enabled}, enabled))
+                else:
+                    from .discovery_service import DiscoveryService
+                    with EventStore(settings.database_path) as journal:
+                        async def record(event):
+                            if journal.append(event):
+                                catalogue.on_event(event)
+                        async def scan():
+                            return await DiscoveryService(settings, catalogue, record, asyncio.Event()).cycle()
+                        output(asyncio.run(scan()))
+        elif args.command in {"strategies", "hypothesize", "strategy-status", "experiments", "research-cycle", "promote", "retire", "rollback"}:
+            from .discovery import sidecar_path
+            from .experiment_store import ExperimentStore
+            from .strategy_lab import StrategyLab
+            from .storage import EventStore
+            settings = load_settings(args.config)
+            if args.database:
+                settings = replace(settings, database_path=args.database)
+            # Listing/proposing can initialize an empty lab. Historical execution
+            # cannot: the real observed database and gate must already exist.
+            if args.command == "research-cycle":
+                existing_database(settings.database_path)
+            with EventStore(settings.database_path) as journal:
+                experiments = ExperimentStore(sidecar_path(settings.database_path, "research"))
+                try:
+                    lab = StrategyLab(journal, experiments, settings)
+                    if args.command == "strategies": output(lab.catalog(limit=args.limit, offset=args.offset))
+                    elif args.command == "hypothesize": output({"items": lab.propose(limit=args.count), "historical_search_executed": False})
+                    elif args.command == "strategy-status": output(lab.status())
+                    elif args.command == "experiments": output({"items": lab.list_experiments(limit=args.limit, offset=args.offset), "versions": experiments.list_versions(limit=args.limit, offset=args.offset), "audit": experiments.list_audit(limit=args.limit, offset=args.offset)})
+                    elif args.command == "research-cycle": output(lab.cycle())
+                    elif args.command == "promote": output(lab.promote(args.version_id))
+                    elif args.command == "retire": output(lab.retire(args.version_id, args.reason))
+                    elif args.command == "rollback": output(lab.rollback(args.version_id, args.reason))
+                finally:
+                    experiments.close()
         else:
             from .research import HORIZONS_MS, ResearchLab, import_candles_csv
             from .storage import EventStore
@@ -159,7 +238,7 @@ def main(argv: list[str] | None = None) -> int:
             with EventStore(path) as store:
                 if args.command == "database-status": output(store.stats())
                 elif args.command == "research-quality":
-                    result = ResearchLab(store).quality_report(); output(result)
+                    result = ResearchLab(store,max_candles=args.scan_budget).quality_report(); output(result)
                     if not result["event_reconstruction_allowed"]: return 2
                 elif args.command == "import-candles":
                     output(import_candles_csv(store,args.csv,venue=args.venue,symbol=args.symbol,interval_ms=args.interval_ms,source_url=args.source_url))
@@ -172,7 +251,15 @@ def main(argv: list[str] | None = None) -> int:
                     for event in store.replay(venue=args.venue,symbol=args.symbol,kind=args.kind,start_ms=args.start_ms,as_of_ms=args.as_of_ms,limit=args.limit):
                         print(json.dumps(event.as_dict(),allow_nan=False))
                 elif args.command == "prune":
-                    removed = store.prune(args.before_received_ms,args.limit)
+                    from .discovery import sidecar_path
+                    research_path = sidecar_path(args.database, "research")
+                    if Path(research_path).is_file():
+                        from .experiment_store import ExperimentStore
+                        with ExperimentStore(research_path) as experiments:
+                            with experiments.retention_guard() as protected:
+                                removed = store.prune(args.before_received_ms,args.limit,extra_protected_ids=protected)
+                    else:
+                        removed = store.prune(args.before_received_ms,args.limit)
                     store.checkpoint()
                     output({"removed_raw_events":removed,"automatic_deletion":False,"note":"Referenced evidence retained; archive remaining data before further pruning"})
         return 0

@@ -1,13 +1,11 @@
 # Apex Free Intelligence
 
 A local, public-data market intelligence and paper-research application for the
-Apex Predator X / ANTITRADE project. This first usable build collects observations,
-records evidence, evaluates explicit lifecycle rules and serves a live local
-dashboard. It does not submit exchange orders or claim to predict a pump.
-
-The supplied GitHub repository was empty when inspected. This release therefore
-establishes a new working baseline; it does not verify the previously reported
-79-test baseline or certify compatibility with an earlier local implementation.
+Apex Predator X / ANTITRADE project. Version **0.2.0** extends the working v0.1
+baseline with 24 indicator families, eight independent timeframes, an expiring
+liquidity radar, persistent CEX/DEX discovery and a governed strategy laboratory.
+The existing seven-stage lifecycle, paper account and event journal are preserved.
+There is no exchange-order API and no claimed calibrated predictor.
 
 ## What “free” means
 
@@ -73,20 +71,25 @@ verification and your network controls enabled.
 | --- | --- | --- |
 | Binance Spot feed | Public aggregate trades, bounded depth snapshots and closed one-minute candles | Configured symbols only |
 | Delta India feed | Public trades, bounded depth snapshots, ticker/OI, native funding and status | Eligible vanilla base-denominated perpetuals |
-| Instrument discovery | Reads current Binance spot and Delta perpetual listings | Discovery does not auto-subscribe every listing |
+| Market discovery | Persistent, searchable Binance/Delta catalogue plus GeckoTerminal new/trending DEX pools | Explicit provider coverage; cursors persist; no lifetime catalogue cap |
+| Subscription scheduler | Configured/paper-position pins, fair rotation, fresh metadata and reconnect warm-up | Eight active markets by default; automatic rotation is opt-in |
+| Indicator registry | 24 standard-library indicator families and trusted callable extensions | Real formulas; per-indicator warm-up and approximation disclosures |
+| Timeframe desk | Independent 1m, 5m, 15m, 1h, 4h, daily, weekly and monthly direction/regime | Native Binance closed history for display; UTC calendar aggregation; conflicts retained |
+| Liquidity radar | Pre-accumulation, absorption-like persistence, qualified replenishment, depth deterioration/migration, large prints, supply pressure and OI divergence | Facts, inference, missing data and expiry are separate; no ownership/spoofing claims |
 | Event journal | SQLite WAL, stable event identity, source provenance, market/receipt timestamps | Local storage; explicit resource ceiling |
 | Quality controls | Staleness, gaps where observable, duplicates, malformed units, sequence and clock checks | Unreliable evidence suppresses normal signals |
 | Evidence features | CVD, aggressive flow, volume-rate changes, range compression, spread and depth imbalance | Separate venue/instrument windows |
 | Seven-stage lifecycle | Explicit transitions from RADAR through confirmation, expansion and invalidation | Uncalibrated rules, not a fitted predictor |
 | Traceable alerts | Persistent transitions with measurements and contributing event IDs | Dashboard and historical alert log |
 | Paper execution | Later-book fills, cash limits, fees, adverse slippage, depth participation and stop gaps | Long spot positions quoted in USDT |
-| Dashboard/API | Local web interface, feed health, candidates, evidence, alerts, paper account and research gate | Read-only HTTP endpoints; streamed updates |
+| Dashboard/API | Scanner, timeframe matrix, radar, laboratory, indicator catalogue, experiment/model/audit views, plus original panels | Read-only HTTP endpoints; streamed updates |
 | Phase 4.5 foundation | Event labels, censored horizons, controls, descriptive alert forensics, causal queries and purged splits | Real-data gate applies to reconstruction |
-| Research protection | Search and predictive-training flags remain false | No strategy search or training runner exists |
+| Strategy laboratory | 18 family definitions, nine OHLCV families available to the gated evaluator, lazy parameter grids/combinations/mutation and durable failure memory | Eight other condition adapters require missing causal inputs; fitted ML remains unavailable |
+| Governed research | Receipt-aware chronological evaluation, explicit costs, lifetime trial accounting, single-use holdout, prospective shadow observations, promotion/retirement/rollback | Disabled by default; real validated live database mandatory; no real search run during development |
 
-The complete institutional platform remains a roadmap. All-exchange/DEX scanning,
-monthly-to-minute directional analysis, continuous full-depth reconstruction,
-wallet intelligence and calibrated machine learning are not implemented here.
+The complete institutional platform remains a roadmap. Exhaustive global scanning,
+continuous full-depth reconstruction, verified wallet/contract safety intelligence,
+cross-asset validation, DSR and calibrated machine learning remain incomplete.
 See [docs/ROADMAP.md](docs/ROADMAP.md) for the dependency order.
 
 ## Default configuration and coverage
@@ -98,10 +101,10 @@ The generated configuration monitors four venue/instrument combinations:
 | Binance Spot | `BTCUSDT`, `ETHUSDT` | `BTC/USDT`, `ETH/USDT` |
 | Delta India | `BTCUSD`, `ETHUSD` | `BTC/USD:PERP`, `ETH/USD:PERP` |
 
-The default subscription cap is eight instruments across enabled venues. The
-validated configuration permits an explicitly raised cap up to 50; this is a
-software limit, not a throughput guarantee. Start small and measure CPU, memory,
-processing lag and database growth on your machine before expanding coverage.
+The default active subscription budget is eight instruments across enabled venues.
+It is a configurable operating budget, separate from the persistent catalogue.
+There is no permanent 50-symbol or catalogue-size ceiling. Start small and measure
+CPU, memory, processing lag and database growth before expanding live coverage.
 
 The current Binance depth observation covers 20 levels per side; Delta covers
 15. These are bounded snapshots, not a continuously reconstructed full order book.
@@ -120,9 +123,18 @@ Discovery can help you choose additional symbols:
 python -m apex_intel discover --venue all
 ```
 
-Edit `binance_symbols`, `delta_symbols` and the enabled flags in the configuration,
-then restart. The application deliberately does not subscribe to the entire
-universe simply because the listing endpoint returns it.
+Configured symbols remain pinned. Set `auto_rotate_symbols` to `true` to allocate
+free slots to eligible, least recently allocated markets. The default rotation
+interval is 900 seconds and must permit a full evidence warm-up. Open paper
+positions and pending entries are protected; all reconnected market windows reset.
+Allocation time is not proof that a provider actually delivered observations.
+
+Discovery runs every 300 seconds by default. Its DEX work budget is six requests
+per cycle, with conservative 13-second request pacing. The public provider limits
+new/trending pool pagination to ten pages per endpoint; the app records that
+coverage boundary and keeps every observed record. It does not claim every token
+on every chain. Missing holder, authority, LP-lock and honeypot checks remain null.
+See [docs/DISCOVERY.md](docs/DISCOVERY.md).
 
 ## Reading the dashboard
 
@@ -152,6 +164,14 @@ liquidity. Realized P&L is separate from marked equity; carried marks disclose
 staleness. No paper result establishes live executability or predictive accuracy.
 The exact rules are in [docs/INTELLIGENCE.md](docs/INTELLIGENCE.md).
 
+The new liquidity radar is an independent research overlay. Its alerts cannot
+enter the original paper simulator. Historical technical imports use
+`kind="history_candle", source="import"` and actual fetch timestamps. They can
+populate long-horizon display context but cannot become live health evidence,
+trigger paper fills or unlock research. Stale horizons refresh with recent native
+bars; missing groups are never interpolated. See [docs/INDICATORS.md](docs/INDICATORS.md)
+and [docs/LIQUIDITY.md](docs/LIQUIDITY.md).
+
 ## Operational commands
 
 ```bash
@@ -160,6 +180,11 @@ python -m apex_intel doctor --config config.json
 python -m apex_intel feed-check --config config.json --seconds 15
 python -m apex_intel database-status --database data/apex.sqlite3
 python -m apex_intel research-quality --database data/apex.sqlite3
+python -m apex_intel scanner --config config.json --venue geckoterminal
+python -m apex_intel market-schedule --config config.json
+python -m apex_intel strategies --config config.json
+python -m apex_intel hypothesize --config config.json --count 4
+python -m apex_intel experiments --config config.json
 ```
 
 `doctor` checks configuration and installed versions without network requests.
@@ -222,14 +247,28 @@ entry. Unalerted windows are not validated missed opportunities without proven
 monitoring eligibility. Purged chronological splits also account for delayed
 outcome availability. See [docs/RESEARCH.md](docs/RESEARCH.md) for definitions.
 
-Passing the candle gate does **not** enable historical strategy discovery,
-training, DSR-based approval or calibrated probabilities. Those capabilities are
-not present in this release. No historical strategy search was performed as part
-of development.
+Passing the candle gate does **not** automatically run a search. The separate
+strategy laboratory additionally requires `enable_autonomous_research: true`.
+Keep it off until your real database is ready. `research-cycle --config config.json`
+revalidates the database before touching candidates; the same gate applies to
+background cycles. `hypothesize` only writes definitions and does not search history.
+
+The laboratory records every attempted trial, uses chronological train/validation
+windows with outcome-aware purge, opens a final holdout only for the chosen
+candidate, and refuses reuse of overlapping holdouts. Its selection control uses
+an exact sign test, lifetime Bonferroni correction and explicit alpha spending;
+this is **not DSR**, a fitted model or a calibrated forecast. Shadow promotion
+also requires genuinely prospective observations and frozen cost/risk checks.
+Retirement and rollback are audited. No real historical strategy search was run
+during development. See [docs/STRATEGY_LAB.md](docs/STRATEGY_LAB.md).
 
 ## Storage and unattended operation
 
-The default database ceiling is 2,048 MiB and the free-disk floor is 512 MiB.
+The default combined database ceiling is 2,048 MiB and the free-disk floor is 512 MiB.
+The event journal, discovery sidecar, research sidecar and their WAL/SHM files all
+count toward the ceiling. The validation scan budget is separately configurable
+with `research_validation_bar_budget` (default 100,000 candles); partial scans
+fail closed. The CLI accepts `research-quality --scan-budget N`.
 Crossing a limit stops new collection and exposes the reason. Tick data and frequent
 book snapshots can grow quickly; the default ceiling may be reached before seven
 days. Measure actual growth before choosing a sustained collection budget.
@@ -255,7 +294,8 @@ quality status.
 
 The server binds only to localhost. Available read-only routes include
 `/api/status`, `/api/snapshot`, `/api/alerts`, `/api/paper`, `/api/research` and
-`/api/events`; `/events` streams dashboard updates. The machine-readable endpoint schema
+`/api/events`, `/api/scanner`, `/api/discovery`, `/api/technical`, `/api/indicators`,
+`/api/liquidity`, `/api/strategies` and `/api/experiments`; `/events` streams dashboard updates. The machine-readable endpoint schema
 is at `/openapi.json`. There are no real-order or account-credential routes.
 
 Run the complete software correctness suite:
@@ -275,8 +315,13 @@ remaining limitations; earlier reported results are not reused as a baseline.
 - [Feed behavior and limitations](docs/FEEDS.md)
 - [Evidence and paper-execution rules](docs/INTELLIGENCE.md)
 - [Event storage and research methodology](docs/RESEARCH.md)
+- [Indicator formulas and timeframe semantics](docs/INDICATORS.md)
+- [Expiring liquidity hypotheses](docs/LIQUIDITY.md)
+- [Persistent discovery and rotation](docs/DISCOVERY.md)
+- [Strategy laboratory and promotion gates](docs/STRATEGY_LAB.md)
 - [Implementation roadmap](docs/ROADMAP.md)
 - [Shared module contract](docs/CONTRACT.md)
 - [Binance official public WebSocket specification](https://github.com/binance/binance-spot-api-docs/blob/master/web-socket-streams.md)
 - [Binance market-data-only endpoints](https://github.com/binance/binance-spot-api-docs/blob/master/faqs/market_data_only.md)
 - [Delta India official API documentation](https://docs.delta.exchange/)
+- [GeckoTerminal official public API specification](https://api.geckoterminal.com/docs/index.html)

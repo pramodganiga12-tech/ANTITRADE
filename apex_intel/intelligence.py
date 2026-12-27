@@ -66,6 +66,10 @@ class IntelligenceEngine:
         self.settings = settings
         self._markets: dict[tuple[str, str], _Instrument] = {}
 
+    def forget(self, venue: str, symbol: str) -> None:
+        """Release inactive streaming state after subscription rotation."""
+        self._markets.pop((venue, symbol), None)
+
     def _market(self, event: MarketEvent) -> _Instrument:
         key = event.venue, event.symbol
         if key not in self._markets:

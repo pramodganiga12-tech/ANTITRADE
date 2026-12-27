@@ -344,8 +344,11 @@ def import_candles_csv(store: EventStore, path: str | Path, *, venue: str,
 
 
 class ResearchLab:
-    def __init__(self, store: EventStore):
+    def __init__(self, store: EventStore, *, max_candles: int = MAX_RESEARCH_CANDLES):
+        if type(max_candles) is not int or max_candles < 1:
+            raise ValueError("Research validation budget must be a positive integer")
         self.store = store
+        self.max_candles = max_candles
 
     def _candles(self, *, venue: str | None = None, symbol: str | None = None,
                  max_candles: int = MAX_RESEARCH_CANDLES) -> tuple[dict[tuple[str, str, int], list[Candle]], list[dict[str, str]], bool]:
@@ -383,7 +386,7 @@ class ResearchLab:
     def quality_report(self, min_coverage_ms: int = MIN_RESEARCH_COVERAGE_MS) -> dict[str, Any]:
         if min_coverage_ms < 1:
             raise ValueError("Minimum coverage must be positive")
-        groups, invalid, truncated = self._candles()
+        groups, invalid, truncated = self._candles(max_candles=self.max_candles)
         streams: list[dict[str, Any]] = []
         for (venue, symbol, interval), bars in groups.items():
             gaps = duplicates = missing = 0
@@ -443,10 +446,10 @@ class ResearchLab:
                 "research_allowed": allowed, "event_reconstruction_allowed": allowed,
                 "historical_strategy_search_allowed": False,
                 "predictive_training_allowed": False,
-                "strategy_search_status": "NOT_IMPLEMENTED",
+                "strategy_search_status": "AVAILABLE_VIA_SEPARATE_GATED_STRATEGY_LAB",
                 "minimum_coverage_ms": min_coverage_ms,
                 "streams": streams, "invalid_candles": invalid,
-                "scan_limit": MAX_RESEARCH_CANDLES, "scan_truncated": truncated,
+                "scan_limit": self.max_candles, "scan_truncated": truncated,
                 "blockers": blockers, "point_in_time_microstructure": scope,
                 "event_count": stats["event_count"], "catalog": self.catalog_stats(),
                 "raw_candle_records": stats["by_kind"].get("candle", 0),
@@ -488,7 +491,7 @@ class ResearchLab:
         if horizon_ms not in HORIZONS_MS.values():
             raise ValueError("Supported horizons are 1h, 4h, 24h and 7d")
         self.require_ready()
-        groups, invalid, truncated = self._candles(venue=venue, symbol=symbol)
+        groups, invalid, truncated = self._candles(venue=venue, symbol=symbol, max_candles=self.max_candles)
         if invalid or truncated:
             raise DataQualityError("Candle reconstruction requires a complete valid scan")
         labels: list[dict[str, Any]] = []

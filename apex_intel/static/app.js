@@ -14,6 +14,10 @@ let visibleMarkets = [];
 let stream = null;
 let paused = false;
 let selectedMarket = null;
+let scannerOffset = 0, scannerRequest = 0, scannerItems = [], scannerFetchedAt = 0;
+let labView = "families", labOffset = 0, labRequest = 0, labFetchedAt = 0;
+const frameNames = ["1m", "5m", "15m", "1h", "4h", "1d", "1w", "1M"];
+const pageSize = 50;
 
 function setText(id, value) { $(id).textContent = value; }
 function formatPrice(price) { return fmt(price, Number(price) < 0.01 ? 8 : Number(price) < 1 ? 5 : 2); }
@@ -76,9 +80,114 @@ function renderResearch(report) {
   const complete = streams.length > 0 && streams.every(s => s.coverage_ms >= (report.minimum_coverage_ms || 604800000));
   const noGaps = streams.length > 0 && streams.every(s => !s.gap_count && !s.duplicate_or_overlap_count);
   const check = (title, pass) => `<div class="research-check"><span class="check-circle">${pass ? "✓" : ""}</span><span>${escapeHTML(title)}</span></div>`;
-  $("research-checks").innerHTML = check("Real observations", real) + check("Seven-day coverage", complete) + check("Continuous candles", noGaps) + check("No model search", true);
+  $("research-checks").innerHTML = check("Real observations", real) + check("Seven-day coverage", complete) + check("Continuous candles", noGaps) + check("Research opt-in", latest.autonomy?.enabled === true);
   setText("research-badge", report.event_reconstruction_allowed ? "LABELS READY" : "LOCKED");
-  setText("research-note", report.event_reconstruction_allowed ? "The closed-candle gate passed. Event reconstruction is available through the CLI; predictive training and historical strategy search remain disabled." : "Collect a real dataset with at least seven days of continuous closed candles, then run research-quality. Strategy search and calibrated probabilities remain unavailable.");
+  setText("research-note", report.event_reconstruction_allowed ? (latest.autonomy?.enabled ? "The startup dataset gate passed. Each research cycle revalidates the real database, reserves unseen data and requires prospective paper evidence before promotion." : "The closed-candle gate passed. Event reconstruction is available through the CLI; autonomous historical strategy search remains disabled until explicitly enabled.") : "Collect at least seven days of continuous live closed candles, then validate the database. Imported display history does not qualify. Research execution remains gated.");
+}
+
+function showRecord(title, value, introduction="") {
+  setText("detail-title", title);
+  $("detail-body").innerHTML = `${introduction ? `<p class="muted">${escapeHTML(introduction)}</p>` : ""}<section class="detail-section"><h3>Recorded evidence and provenance</h3><pre>${escapeHTML(JSON.stringify(value, null, 2))}</pre></section>`;
+  $("detail-dialog").showModal();
+}
+
+function renderTechnical(items, history) {
+  setText("history-status", human(history.status || "not started"));
+  const errors = history.errors || [];
+  setText("timeframe-note", errors.length ? `${errors.length} history request(s) reported a problem. Missing intervals remain unavailable. Inspect the API for details.` : "Long-horizon history supplies display context. Live research eligibility is assessed separately.");
+  $("timeframe-empty").hidden = items.length > 0;
+  $("timeframe-rows").innerHTML = items.map((item,i) => `<tr><td><strong>${escapeHTML(item.symbol)}</strong><small>${escapeHTML(item.venue)}</small></td>${frameNames.map(name => {
+    const frame = item.timeframes?.[name] || {};
+    const direction = frame.direction || "unavailable";
+    return `<td><button class="frame-cell ${cls(direction)}" data-frame-market="${i}" data-frame="${name}" aria-label="Inspect ${escapeHTML(item.symbol)} ${name}"><strong>${escapeHTML(human(direction))}</strong><small>${escapeHTML(frame.status === "ready" ? human(frame.regime) : human(frame.status || "warming up"))}</small><span>${fmt(frame.contiguous_bars ?? 0,0)} bars</span></button></td>`;
+  }).join("")}<td><span class="alignment ${item.conflict?.present ? "negative" : "muted"}">${item.conflict?.present ? "Conflicting" : escapeHTML(human(item.conflict?.summary))}</span></td></tr>`).join("");
+}
+
+function renderLiquidity(items) {
+  $("liquidity-empty").hidden = items.length > 0;
+  $("liquidity-cards").innerHTML = items.map((item,i) => {
+    const active = (item.hypotheses || []).filter(h => h.active);
+    const facts = (item.facts || []).slice(0,3), inferences = (item.inferences || []).slice(0,2);
+    return `<article class="radar-card"><header><div><strong>${escapeHTML(item.symbol)}</strong><small>${escapeHTML(item.venue)}</small></div><span class="quality-badge ${cls(item.quality)}">${escapeHTML(human(item.quality))}</span></header><div class="radar-hypotheses">${active.length ? active.map(h => `<span class="state-badge">${escapeHTML(human(h.kind))} · ${fmt(Math.max(0,h.remaining_ms || 0)/1000,0)}s</span>`).join("") : '<span class="muted">No active hypothesis</span>'}</div><h3>Observed facts</h3>${facts.length ? `<ul>${facts.map(f => `<li>${escapeHTML(evidenceSummary(f))}</li>`).join("")}</ul>` : '<p class="muted">Waiting for qualified evidence.</p>'}<h3>Inference</h3><p>${escapeHTML(inferences.length ? inferences.join(" · ") : (item.blockers || []).join(" · ") || "No inference qualifies yet.")}</p><button class="text-button" data-radar="${i}">Inspect facts, limits and expiry ↗</button></article>`;
+  }).join("");
+}
+
+function renderDiscoveryStatus(discovery) {
+  setText("scanner-total", compact(discovery.total || 0));
+  const providers = Object.entries(discovery.providers || {});
+  const rotation = discovery.rotation || {};
+  setText("discovery-status", (providers.map(([name,value]) => `${name}: ${human(value.status)}${value.error ? " — " + value.error : ""}`).join(" · ") || "No discovery cycle observed yet.") + ` · Automatic rotation ${rotation.enabled ? "enabled" : "off"}. Catalogue coverage is limited to observed provider scopes.`);
+}
+
+async function readJSON(path) {
+  const response = await fetch(path, {cache:"no-store", signal:AbortSignal.timeout(10000)});
+  if (!response.ok) throw new Error(`Local API returned ${response.status}`);
+  return response.json();
+}
+
+async function loadScanner() {
+  const request = ++scannerRequest;
+  scannerFetchedAt = Date.now();
+  const params = new URLSearchParams({limit:String(pageSize), offset:String(scannerOffset), q:$("scanner-search").value.trim()});
+  if ($("scanner-venue").value) params.set("venue", $("scanner-venue").value);
+  try {
+    const data = await readJSON("/api/scanner?" + params);
+    if (request !== scannerRequest) return;
+    scannerItems = data.items || [];
+    $("scanner-empty").hidden = scannerItems.length > 0;
+    $("scanner-rows").innerHTML = scannerItems.map((item,i) => {
+      const dex = item.market_type === "dex_pool";
+      const risks = (item.risk_flags || []).map(r => human(r.kind)).join(" · ");
+      const evidence = dex ? (risks ? risks + " · " : "") + "Token safety unverified" : item.eligible && item.present_in_last_complete_scope ? "Verified stream metadata" : (item.ineligibility_reasons || ["No longer present in current scope"]).join(" · ");
+      return `<tr data-pool="${i}" tabindex="0" role="button" aria-label="Inspect ${escapeHTML(item.symbol)} discovery record"><td><strong>${escapeHTML(item.symbol)}</strong><small>${escapeHTML(dex ? item.pool_address || item.native_symbol : item.market_type)}</small></td><td>${escapeHTML(item.venue)}<small>${escapeHTML(item.network || "")}</small></td><td>${dex && validNumber(item.reserve_usd) ? "$" + compact(item.reserve_usd) : "—"}</td><td>${dex && validNumber(item.volume_24h_usd) ? "$" + compact(item.volume_24h_usd) : "—"}</td><td class="risk-cell">${escapeHTML(evidence)}</td><td>${dateTime(item.last_seen_ts_ms)}</td></tr>`;
+    }).join("");
+    setText("scanner-page", `${data.total ? scannerOffset+1 : 0}–${scannerOffset+scannerItems.length} of ${fmt(data.total || 0,0)} observed records`);
+    $("scanner-prev").disabled = scannerOffset === 0;
+    $("scanner-next").disabled = !data.has_more;
+  } catch (error) {
+    if (request === scannerRequest) setText("scanner-page", "Catalogue unavailable: " + error.message);
+  }
+}
+
+function renderLabStatus(status, autonomy) {
+  const stats = status.stats || status;
+  const counts = [["Hypotheses",stats.hypothesis_count],["Recorded trials",stats.trial_count],["Prospective outcomes",stats.prospective_observation_count],["Consumed holdouts",stats.holdouts_consumed]];
+  $("lab-summary").innerHTML = counts.map(([title,value]) => `<div><span>${escapeHTML(title)}</span><strong>${fmt(value ?? 0,0)}</strong></div>`).join("");
+  setText("autonomy-badge", autonomy.enabled ? human(autonomy.status) : "AUTONOMY OFF");
+  setText("lab-status", autonomy.error || (autonomy.enabled ? "Each cycle rechecks data eligibility. Validation, holdout and prospective outcomes are required for shadow promotion." : "Autonomous search is off. Hypotheses can be registered without searching history. A validated real database is required before evaluation."));
+}
+
+async function loadLab() {
+  const request = ++labRequest;
+  labFetchedAt = Date.now();
+  try {
+    let items = [];
+    if (labView === "indicators") {
+      items = (await readJSON("/api/indicators")).items || [];
+      items = items.slice(labOffset, labOffset + pageSize + 1);
+    } else if (labView === "families") {
+      const data = await readJSON(`/api/strategies?limit=${pageSize+1}&offset=${labOffset}`);
+      items = data.catalog?.families || data.catalog?.registry || (Array.isArray(data.catalog) ? data.catalog : []);
+    } else {
+      const data = await readJSON(`/api/experiments?limit=${pageSize+1}&offset=${labOffset}`);
+      items = data[labView === "experiments" ? "items" : labView] || [];
+    }
+    if (request !== labRequest) return;
+    $("lab-next").disabled = items.length <= pageSize;
+    $("lab-prev").disabled = labOffset === 0;
+    items = items.slice(0,pageSize);
+    if (!items.length) {
+      $("lab-content").innerHTML = `<div class="compact-empty"><h3>${labView === "experiments" ? "No experiments executed" : "No records in this view"}</h3><p>Research results appear only after the relevant data and evidence gates pass.</p></div>`;
+    } else if (labView === "families" || labView === "indicators") {
+      $("lab-content").innerHTML = `<div class="registry-grid">${items.map((item,i) => `<article class="registry-card"><div><strong>${escapeHTML(item.title || human(item.name))}</strong><span class="small-label">${escapeHTML(human(item.category || item.status || "research family"))}</span></div><p>${escapeHTML(item.description || item.summary || (item.missing_requirements?.length ? "Requires: " + item.missing_requirements.join(", ") : "Causal definition available for gated evaluation."))}</p><small>${escapeHTML(labView === "indicators" ? `${item.required_bars} closed bars required` : (item.requirements || item.capabilities || item.required_capabilities || []).join(" · "))}</small><button class="text-button" data-lab-record="${i}">Inspect definition ↗</button></article>`).join("")}</div>`;
+    } else {
+      $("lab-content").innerHTML = `<div class="audit-list">${items.map((item,i) => `<button class="audit-row" data-lab-record="${i}"><span>${escapeHTML(item.action || item.version_id || item.hypothesis_id || item.id || "record")}</span><span>${escapeHTML(human(item.state || item.status || item.subject || "recorded"))}</span><span>${dateTime(item.created_ts_ms || item.timestamp_ms)}</span><span>Inspect ↗</span></button>`).join("")}</div>`;
+    }
+    $("lab-content").querySelectorAll("[data-lab-record]").forEach(button => button.addEventListener("click", () => showRecord(human(labView) + " · evidence record", items[Number(button.dataset.labRecord)], "Registry definitions are research capabilities. Performance and promotion require independent evidence.")));
+    setText("lab-page", `${items.length ? labOffset+1 : 0}–${labOffset+items.length} · ${human(labView)} · all outcomes remain auditable`);
+  } catch (error) {
+    if (request === labRequest) setText("lab-page", "Laboratory unavailable: " + error.message);
+  }
 }
 
 function renderPaper(paper, fills) {
@@ -114,6 +223,12 @@ function render(snapshot) {
   else if (!notice && enabled && !live) notice = "Public feeds are not delivering verified observations yet. Feed health shows connection errors and freshness; candidate evidence remains unavailable.";
   $("system-notice").hidden = !notice; setText("system-notice", notice);
   renderMarkets(); renderFeeds(feeds); renderAlerts(snapshot.alerts || []); renderResearch(snapshot.research || {}); renderPaper(snapshot.paper || {},snapshot.paper_trades || []);
+  renderTechnical(snapshot.technical || [], snapshot.history || {});
+  renderLiquidity(snapshot.liquidity || []);
+  renderDiscoveryStatus(snapshot.discovery || {});
+  renderLabStatus(snapshot.strategy_lab || {}, snapshot.autonomy || {});
+  if (!paused && Date.now() - scannerFetchedAt > 30000) void loadScanner();
+  if (!paused && Date.now() - labFetchedAt > 30000) void loadLab();
 }
 
 function showDetails(item, isAlert=false) {
@@ -168,5 +283,20 @@ $("pause").addEventListener("click", () => {
   if(paused){if(stream)stream.close();$("connection").textContent="View paused";$("connection").className="connection";}else connect();
 });
 document.querySelectorAll(".nav-link").forEach(link=>link.addEventListener("click",()=>{document.querySelectorAll(".nav-link").forEach(l=>l.classList.remove("active"));link.classList.add("active");}));
+let scannerDebounce;
+$("scanner-search").addEventListener("input", () => {clearTimeout(scannerDebounce); scannerDebounce=setTimeout(()=>{scannerOffset=0;void loadScanner();},250);});
+$("scanner-venue").addEventListener("change", () => {scannerOffset=0;void loadScanner();});
+$("scanner-refresh").addEventListener("click", () => {void loadScanner();});
+$("scanner-prev").addEventListener("click", () => {scannerOffset=Math.max(0,scannerOffset-pageSize);void loadScanner();});
+$("scanner-next").addEventListener("click", () => {scannerOffset+=pageSize;void loadScanner();});
+function inspectPool(event) {const row=event.target.closest("[data-pool]");if(row)showRecord("Discovery · " + scannerItems[Number(row.dataset.pool)].symbol, scannerItems[Number(row.dataset.pool)], "First observed is not listing time. Unknown risk checks remain unverified.");}
+$("scanner-rows").addEventListener("click", inspectPool);
+$("scanner-rows").addEventListener("keydown", event=>{if(["Enter"," "].includes(event.key)){event.preventDefault();inspectPool(event);}});
+$("timeframe-rows").addEventListener("click", event=>{const button=event.target.closest("[data-frame]");if(button){const market=latest.technical[Number(button.dataset.frameMarket)];showRecord(`${market.symbol} · ${button.dataset.frame}`,market.timeframes[button.dataset.frame],"Each horizon is independent. Values describe closed observations and do not provide a calibrated probability.");}});
+$("liquidity-cards").addEventListener("click", event=>{const button=event.target.closest("[data-radar]");if(button){const item=latest.liquidity[Number(button.dataset.radar)];showRecord(item.symbol+" · liquidity evidence",item,"Observed facts, inference, unknown fields and expiry remain separate. Hypotheses do not send orders.");}});
+document.querySelectorAll(".lab-tab").forEach(button=>button.addEventListener("click",()=>{labView=button.dataset.labView;labOffset=0;document.querySelectorAll(".lab-tab").forEach(tab=>{tab.classList.toggle("active",tab===button);tab.setAttribute("aria-selected",String(tab===button));});void loadLab();}));
+$("lab-refresh").addEventListener("click",()=>{void loadLab();});
+$("lab-prev").addEventListener("click",()=>{labOffset=Math.max(0,labOffset-pageSize);void loadLab();});
+$("lab-next").addEventListener("click",()=>{labOffset+=pageSize;void loadLab();});
 function tickClock(){setText("clock",localTime(Date.now())+" LOCAL");}
 tickClock();setInterval(tickClock,1000);connect();

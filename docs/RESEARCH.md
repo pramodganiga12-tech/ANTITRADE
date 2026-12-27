@@ -5,6 +5,8 @@ query, alert forensics and chronological split construction. It does **not** run
 strategy discovery, fit a prediction model, calculate an accuracy claim, or place
 an exchange order. No real historical strategy search was performed during this
 development. Automated tests use synthetic fixtures in temporary databases.
+Version 0.2 adds a separate [governed strategy laboratory](STRATEGY_LAB.md); this
+document describes the unchanged event-reconstruction module and its base gate.
 
 ## What is persisted
 
@@ -47,6 +49,15 @@ being removed. Scanning a large audit history can still take time. Signals,
 simulated fills and account state are not removed. SQLite freed pages are reused; pruning
 does not automatically shrink the file. Do not manually delete a database needed
 for reproducible research. The runtime's disk ceiling stops new collection.
+
+Version 0.2's CLI prune also opens the research sidecar under a retention guard.
+It preserves all source IDs referenced by registered datasets, attempted trials,
+sealed models, prospective intents/outcomes and unfinished shadow positions.
+Pruning fails closed while a research run is active or awaiting recovery. The
+guard prevents a new research writer racing the protection snapshot. Direct
+`EventStore.prune` callers must supply the guard's IDs through `extra_protected_ids`;
+the CLI performs that integration. Stop collection before maintenance and back
+up all three databases together.
 
 ## Point-in-time evidence
 
@@ -121,7 +132,7 @@ even when a matching live observation exists. It returns separate fields for:
 | Field | Meaning |
 |---|---|
 | `event_reconstruction_allowed` | Closed-candle structural gate passes for observed streams |
-| `historical_strategy_search_allowed` | Always false; no search runner exists in this release |
+| `historical_strategy_search_allowed` | False in this reconstruction module; the separate StrategyLab has an explicit opt-in and reuses the strict live-data gate |
 | `predictive_training_allowed` | Always false; no training pipeline exists in this release |
 | `point_in_time_microstructure` | Separate availability and continuity status for trades, books and universe events |
 
@@ -131,8 +142,10 @@ universe-wide validation. Microstructure continuity remains unverified in this
 version even when snapshots are available. The UI's gate report is a snapshot;
 run the validation command again after collecting more data.
 
-The scan cap is 100,000 candles. Hitting it closes the gate; narrowing or explicitly
-partitioning a dataset is required before treating coverage as validated. Nothing
+The default validation work budget is 100,000 candles. It is configurable through
+`ResearchLab(store, max_candles=...)`, `research_validation_bar_budget`, or the
+quality CLI's `--scan-budget`. Hitting it closes the gate; increase the measured
+work budget or explicitly partition a dataset before treating coverage as validated. Nothing
 silently truncates and passes. At one-minute resolution, one instrument needs
 10,080 intervals for seven days; multiple instruments share the scan budget.
 

@@ -413,7 +413,8 @@ class EventStore:
             "database_bytes": size,
         }
 
-    def prune(self, before_received_ts_ms: int, limit: int = 10_000) -> int:
+    def prune(self, before_received_ts_ms: int, limit: int = 10_000, *,
+              extra_protected_ids: Iterable[str] = ()) -> int:
         """Explicit bounded raw-event retention. Signals/positions remain intact.
 
         Evidence referenced by signals, paper fills or research labels is retained.
@@ -422,7 +423,11 @@ class EventStore:
         """
         if before_received_ts_ms <= 0 or not 1 <= limit <= 100_000:
             raise ValueError("Invalid retention cutoff or batch size")
-        protected: set[str] = set()
+        if isinstance(extra_protected_ids, (str, bytes)):
+            raise ValueError("Extra audit protection must be a collection of event IDs")
+        protected: set[str] = set(extra_protected_ids)
+        if any(not isinstance(identity, str) or not identity for identity in protected):
+            raise ValueError("Protected event IDs must be nonempty strings")
         for table in ("signals", "paper_trades", "research_events"):
             for row in self._conn.execute(f"SELECT payload FROM {table}"):
                 record = json.loads(row[0])

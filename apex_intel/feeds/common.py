@@ -117,6 +117,7 @@ class PublicHTTP:
     PATHS = {
         "https://data-api.binance.vision": {"/api/v3/exchangeInfo", "/api/v3/klines", "/api/v3/time"},
         "https://api.india.delta.exchange": {"/v2/products"},
+        "https://api.geckoterminal.com": {"/api/v2/networks/new_pools", "/api/v2/networks/trending_pools"},
     }
 
     def __init__(self, origin: str, *, client: httpx.AsyncClient | None = None,
@@ -132,7 +133,7 @@ class PublicHTTP:
             raise ValueError("Endpoint is not in the public read-only allowlist")
         if self.client is None:
             async with httpx.AsyncClient(timeout=12.0, follow_redirects=False,
-                                         headers={"User-Agent": "Apex-Free-Intelligence/0.1"}) as client:
+                                         headers={"User-Agent": "Apex-Free-Intelligence/0.2"}) as client:
                 self.client = client
                 try:
                     return await self.get_json(path, params)
@@ -140,9 +141,11 @@ class PublicHTTP:
                     self.client = None
         async with self._lock:
             for attempt in range(3):
-                await pause(max(0.0, 0.5 - (time.monotonic() - self._last_request)), self.stop)
+                interval = 13.0 if self.origin == "https://api.geckoterminal.com" else 0.5
+                await pause(max(0.0, interval - (time.monotonic() - self._last_request)), self.stop)
                 self._last_request = time.monotonic()
-                response = await self.client.get(self.origin + path, params=params, follow_redirects=False)
+                headers = {"Accept": "application/json;version=20230203"} if self.origin == "https://api.geckoterminal.com" else {}
+                response = await self.client.get(self.origin + path, params=params, headers=headers, follow_redirects=False)
                 if response.status_code in (418, 429):
                     cooldown = retry_after(response.headers.get("Retry-After"),
                                            600.0 if response.status_code == 418 else 60.0)

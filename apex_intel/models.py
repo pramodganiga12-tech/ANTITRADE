@@ -25,7 +25,7 @@ class MarketEvent:
     def __post_init__(self) -> None:
         if not self.event_id or not self.venue or not self.symbol:
             raise ValueError("An event needs stable identity, venue and canonical symbol")
-        if self.kind not in {"trade", "book", "ticker", "candle", "quality", "universe"}:
+        if self.kind not in {"trade", "book", "ticker", "candle", "history_candle", "quality", "universe"}:
             raise ValueError(f"Unsupported event kind: {self.kind}")
         if self.source not in {"live", "import", "fixture"}:
             raise ValueError("Unrecognized source provenance")
@@ -76,5 +76,24 @@ class Settings:
     retention_days: int = 7
     disk_stop_mb: int = 512
     database_max_mb: int = 2_048
+    enable_advanced_intelligence: bool = True
+    enable_history_seed: bool = True
+    indicator_bars: int = 240
+    enable_discovery: bool = True
+    enable_dex_discovery: bool = True
+    discovery_interval_seconds: int = 300
+    discovery_request_budget: int = 6
+    discovery_page_size: int = 100
+    auto_rotate_symbols: bool = False
+    rotation_interval_seconds: int = 900
+    enable_autonomous_research: bool = False
+    research_interval_seconds: int = 900
+    research_trials_per_cycle: int = 4
+    research_bar_budget: int = 20_000
+    research_validation_bar_budget: int = 100_000
+    research_min_trades: int = 30
+    research_min_paper_observations: int = 100
+    liquidity_window_seconds: int = 60
+    liquidity_alert_cooldown_seconds: int = 120
     mode: str = "shadow"
 

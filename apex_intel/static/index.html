@@ -17,12 +17,16 @@
     <nav>
       <a class="nav-link active" href="#overview"><span class="nav-icon">◈</span>Overview<span class="nav-count" id="nav-count">0</span></a>
       <a class="nav-link" href="#watchlist"><span class="nav-icon">⌕</span>Market watch</a>
+      <a class="nav-link" href="#scanner"><span class="nav-icon">◎</span>Market scanner</a>
+      <a class="nav-link" href="#timeframes"><span class="nav-icon">⌁</span>Timeframe desk</a>
+      <a class="nav-link" href="#liquidity"><span class="nav-icon">≋</span>Liquidity radar</a>
+      <a class="nav-link" href="#strategy-lab"><span class="nav-icon">◇</span>Strategy laboratory</a>
       <a class="nav-link" href="#journal"><span class="nav-icon">≡</span>Evidence journal</a>
       <a class="nav-link" href="#paper"><span class="nav-icon">▤</span>Paper portfolio</a>
       <a class="nav-link" href="#research"><span class="nav-icon">◇</span>Research lab</a>
     </nav>
     <div class="sidebar-note"><span class="small-dot mint"></span>PUBLIC DATA. LOCAL COMPUTE.<p>Evidence first.<br>Every transition traceable.</p></div>
-    <div class="sidebar-bottom"><div class="version">Apex Free Intelligence <span>v0.1</span></div><a href="/openapi.json" target="_blank" rel="noopener">Read-only API <span>↗</span></a><div class="software-cost">Software & API subscriptions <strong>₹0</strong></div></div>
+    <div class="sidebar-bottom"><div class="version">Apex Free Intelligence <span>v0.2</span></div><a href="/openapi.json" target="_blank" rel="noopener">Read-only API <span>↗</span></a><div class="software-cost">Software & API subscriptions <strong>₹0</strong></div></div>
   </aside>
 
   <main id="main">
@@ -52,10 +56,43 @@
 
       <section class="panel lifecycle-panel"><div class="lifecycle-caption"><h2>A setup is a process.</h2><p>Each move through the lifecycle carries its own evidence.</p></div><ol class="lifecycle-track"><li><span>01</span>Radar</li><li><span>02</span>Accumulation</li><li><span>03</span>Pre-breakout</li><li><span>04</span>Confirmed</li><li><span>05</span>Expansion</li><li><span>06</span>Distribution</li><li class="invalid-step"><span>07</span>Invalidated</li></ol></section>
 
+      <section class="panel feature-panel" id="scanner">
+        <div class="panel-heading"><div><div class="eyebrow">DISCOVER BROADLY · STREAM SELECTIVELY</div><h2>Market scanner</h2><p>Persistent CEX listings and public DEX pool observations</p></div><span class="count-badge" id="scanner-total">0</span></div>
+        <div class="filters"><label class="search"><span aria-hidden="true">⌕</span><input id="scanner-search" type="search" placeholder="Search observed symbols or pool IDs" aria-label="Search market catalogue"></label><label class="sr-only" for="scanner-venue">Discovery provider</label><select id="scanner-venue"><option value="">All providers</option><option value="binance">Binance spot</option><option value="delta">Delta perpetuals</option><option value="geckoterminal">DEX pools</option></select><button class="secondary-button" id="scanner-refresh">Refresh view</button></div>
+        <div id="discovery-status" class="context-strip">No discovery cycle observed yet.</div>
+        <div class="table-scroll"><table class="scanner-table"><thead><tr><th>Market / pool</th><th>Provider / network</th><th>Reported liquidity</th><th>24h volume</th><th>Evidence / risk</th><th>Observed</th></tr></thead><tbody id="scanner-rows"></tbody></table></div>
+        <div class="compact-empty" id="scanner-empty"><h3>No markets catalogued yet</h3><p>Public discovery populates this view while the application is online. Missing token checks remain unverified.</p></div>
+        <div class="panel-footer"><span id="scanner-page">0 results</span><div class="pagination"><button id="scanner-prev" class="secondary-button" disabled>Previous</button><button id="scanner-next" class="secondary-button" disabled>Next</button></div></div>
+      </section>
+
+      <section class="panel feature-panel" id="timeframes">
+        <div class="panel-heading"><div><div class="eyebrow">INDEPENDENT HORIZONS</div><h2>Timeframe desk</h2><p>Closed bars · causal indicators · click a horizon to inspect its evidence</p></div><span class="pill neutral" id="history-status">WAITING</span></div>
+        <div id="timeframe-note" class="context-strip">Long-horizon history supplies display context. Live research eligibility is assessed separately.</div>
+        <div class="table-scroll"><table class="timeframe-table"><thead><tr><th>Instrument</th><th>1 minute</th><th>5 minutes</th><th>15 minutes</th><th>1 hour</th><th>4 hours</th><th>Daily</th><th>Weekly</th><th>Monthly</th><th>Alignment</th></tr></thead><tbody id="timeframe-rows"></tbody></table></div>
+        <div class="compact-empty" id="timeframe-empty"><h3>Waiting for closed candles</h3><p>Each horizon needs its own complete warm-up. Conflicting timeframes stay visible.</p></div>
+        <div class="panel-footer"><span>UTC calendar boundaries · no incomplete candles</span><a href="/api/technical" target="_blank" rel="noopener">Technical evidence ↗</a></div>
+      </section>
+
+      <section class="panel feature-panel" id="liquidity">
+        <div class="panel-heading"><div><div class="eyebrow">FACTS BEFORE INFERENCE</div><h2>Pre-accumulation &amp; liquidity radar</h2><p>Expiring research hypotheses from executed flow and displayed depth</p></div><span class="pill neutral">UNCALIBRATED</span></div>
+        <div id="liquidity-cards" class="radar-grid"></div>
+        <div class="compact-empty" id="liquidity-empty"><h3>No liquidity evidence yet</h3><p>The radar waits for fresh, verified trades and a sufficient comparison baseline.</p></div>
+        <div class="panel-footer"><span>Snapshot changes cannot identify hidden orders, cancellations or wallet owners.</span><a href="/api/liquidity" target="_blank" rel="noopener">Radar JSON ↗</a></div>
+      </section>
+
       <div class="secondary-grid">
         <section class="panel" id="journal"><div class="panel-heading"><div><h2>Evidence journal</h2><p>Persistent, auditable lifecycle transitions</p></div><span class="count-badge" id="alert-count">0</span></div><div id="alerts" class="journal-list"></div><div class="compact-empty" id="alert-empty"><span>◇</span><h3>No transitions recorded</h3><p>Alerts appear here when their evidence requirements are met. No probability is shown until a model is validated.</p></div><div class="panel-footer"><span>Latest 50 transitions</span><a href="/api/alerts" target="_blank" rel="noopener">View journal JSON ↗</a></div></section>
-        <section class="panel research-panel" id="research"><div class="panel-heading"><div><h2>Research readiness</h2><p>Earn the right to run a historical study</p></div><span class="pill amber" id="research-badge">LOCKED</span></div><div class="research-checks" id="research-checks"></div><div class="research-copy"><h3>Build the record first.</h3><p id="research-note">A real, validated dataset is required before research results can be interpreted. Historical strategy search is disabled in this build.</p></div><div class="event-bands"><span>E1 <b>20–50%</b></span><span>E2 <b>50–100%</b></span><span>E3 <b>100–200%</b></span><span>E4 <b>200–500%</b></span><span>E5 <b>500%+</b></span></div><div class="panel-footer"><span>Observed-event categories, not forecasts</span><a href="/api/research" target="_blank" rel="noopener">Gate details ↗</a></div></section>
+        <section class="panel research-panel" id="research"><div class="panel-heading"><div><h2>Research readiness</h2><p>Earn the right to run a historical study</p></div><span class="pill amber" id="research-badge">LOCKED</span></div><div class="research-checks" id="research-checks"></div><div class="research-copy"><h3>Build the record first.</h3><p id="research-note">A real, validated dataset and explicit research opt-in are required. Imported display history cannot unlock this gate.</p></div><div class="event-bands"><span>E1 <b>20–50%</b></span><span>E2 <b>50–100%</b></span><span>E3 <b>100–200%</b></span><span>E4 <b>200–500%</b></span><span>E5 <b>500%+</b></span></div><div class="panel-footer"><span>Observed-event categories, not forecasts</span><a href="/api/research" target="_blank" rel="noopener">Gate details ↗</a></div></section>
       </div>
+
+      <section class="panel feature-panel" id="strategy-lab">
+        <div class="panel-heading"><div><div class="eyebrow">DISCOVER · CHALLENGE · OBSERVE</div><h2>Strategy laboratory</h2><p>Versioned hypotheses, failed trials, chronological validation and shadow governance</p></div><span class="pill amber" id="autonomy-badge">DISABLED</span></div>
+        <div class="lab-summary" id="lab-summary"></div>
+        <div class="context-strip" id="lab-status">No historical search has been started.</div>
+        <div class="tab-bar" role="tablist" aria-label="Strategy laboratory views"><button class="lab-tab active" role="tab" aria-selected="true" data-lab-view="families">Strategy families</button><button class="lab-tab" role="tab" aria-selected="false" data-lab-view="experiments">Experiments</button><button class="lab-tab" role="tab" aria-selected="false" data-lab-view="versions">Champions &amp; challengers</button><button class="lab-tab" role="tab" aria-selected="false" data-lab-view="audit">Audit trail</button><button class="lab-tab" role="tab" aria-selected="false" data-lab-view="indicators">Indicator registry</button></div>
+        <div id="lab-content" class="lab-content" role="tabpanel"><p class="muted">Load the local catalogue to inspect available research families.</p></div>
+        <div class="panel-footer"><span id="lab-page">No promotion from historical performance alone.</span><div class="pagination"><button id="lab-prev" class="secondary-button" disabled>Previous</button><button id="lab-next" class="secondary-button" disabled>Next</button><button id="lab-refresh" class="secondary-button">Refresh lab</button></div></div>
+      </section>
 
       <section class="panel paper-panel" id="paper"><div class="panel-heading"><div><h2>Paper portfolio</h2><p>Spot USDT only · later-book fills · fees and adverse slippage included</p></div><span class="pill neutral">SIMULATED</span></div><div class="paper-summary"><div><span>Available cash</span><strong id="paper-cash">—</strong></div><div><span>Realized P&amp;L</span><strong id="paper-pnl">—</strong></div><div><span>Fees paid</span><strong id="paper-fees">—</strong></div><div><span>Open positions</span><strong id="paper-positions">0</strong></div></div><div id="positions" class="positions-list"></div><div class="table-scroll"><table class="fills-table"><thead><tr><th>Recorded time</th><th>Instrument</th><th>Side</th><th>Quantity</th><th>Fill price</th><th>Fee</th><th>Reason</th></tr></thead><tbody id="fills"></tbody></table></div><div class="paper-empty" id="paper-empty">No paper fills yet. A confirmed setup and a later eligible book are required.</div></section>
 

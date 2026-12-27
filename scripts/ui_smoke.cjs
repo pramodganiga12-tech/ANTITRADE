@@ -38,6 +38,27 @@ const window = dom.window;
 const document = window.document;
 const $ = id => document.getElementById(id);
 const streams = [];
+const apiCalls = [];
+const apiFixtures = {
+  scanner: {items: [], total: 0, has_more: false},
+  strategies: {catalog: {families: []}},
+  experiments: {items: [], versions: [], audit: []},
+  indicators: {items: []},
+};
+window.fetch = async (input, options={}) => {
+  const url = new URL(input, "http://127.0.0.1:8765");
+  apiCalls.push({path:url.pathname, method:options.method || "GET"});
+  const key = url.pathname.split("/").at(-1);
+  let value = JSON.parse(JSON.stringify(apiFixtures[key] || {}));
+  const offset = Number(url.searchParams.get("offset") || 0), limit = Number(url.searchParams.get("limit") || 50);
+  if (key === "scanner") {
+    const filtered = value.items.filter(item => (!url.searchParams.get("venue") || item.venue === url.searchParams.get("venue")) && (!url.searchParams.get("q") || item.symbol.toLowerCase().includes(url.searchParams.get("q").toLowerCase())));
+    value = {items:filtered.slice(offset,offset+limit),total:filtered.length,offset,limit,has_more:offset+limit<filtered.length};
+  } else if (key === "strategies") value.catalog.families=value.catalog.families.slice(offset,offset+limit);
+  else if (key === "experiments") for(const name of ["items","versions","audit"]) value[name]=value[name].slice(offset,offset+limit);
+  return {ok:true,status:200,json:async()=>value};
+};
+const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 
 class TestEventSource extends window.EventTarget {
   constructor(url) {
@@ -259,7 +280,7 @@ function populatedSnapshot() {
         streams: [{ coverage_ms: 604800000, gap_count: 0, duplicate_or_overlap_count: 0 }] };
       currentStream().snapshot(eligible);
       assert.equal($("research-badge").textContent, "LABELS READY");
-      assert.match($("research-note").textContent, /historical strategy search remain disabled/);
+      assert.match($("research-note").textContent, /historical strategy search remains disabled until explicitly enabled/);
       assert.equal(document.querySelectorAll("#research-checks .check-circle").length, 4);
     });
 
@@ -291,6 +312,83 @@ function populatedSnapshot() {
       paper.click();
       assert.equal(document.querySelectorAll(".nav-link.active").length, 1);
       assert.equal(paper.classList.contains("active"), true);
+    });
+
+    await check("Eight independent horizons retain conflict and expose closed-bar evidence", () => {
+      const advanced = emptySnapshot();
+      advanced.history = {status:"complete",errors:[]};
+      advanced.technical = [{venue:"binance",symbol:"BTC/USDT",conflict:{present:true,summary:"conflicting"},timeframes:{
+        "1m":{status:"ready",direction:"bullish",regime:"trend",contiguous_bars:80, historical_context:true, probability:null,indicators:{rsi:{status:"ready",values:{rsi:60}}}},
+        "1d":{status:"ready",direction:"bearish",regime:"trend",contiguous_bars:80},
+      }}];
+      currentStream().snapshot(advanced);
+      assert.equal(document.querySelectorAll("#timeframe-rows [data-frame]").length,8);
+      assert.match($("timeframe-rows").textContent,/Conflicting/);
+      assert.match($("timeframe-rows").textContent,/bullish/);
+      assert.match($("timeframe-rows").textContent,/bearish/);
+      document.querySelector('[data-frame="1m"]').click();
+      assert.match($("detail-body").textContent,/historical_context/);
+      assert.match($("detail-body").textContent,/"probability": null/);
+      $("detail-close").click();
+    });
+
+    await check("Liquidity radar separates observed facts, inference and expired hypotheses", () => {
+      const advanced=emptySnapshot();
+      advanced.liquidity=[{venue:"binance",symbol:"BTC/USDT",quality:"healthy",facts:["Fixture executed sell volume"],inferences:["Possible absorption; uncalibrated"],hypotheses:[{kind:"ABSORPTION_PERSISTENCE",active:true,remaining_ms:30000},{kind:"EXPIRED_FIXTURE",active:false,remaining_ms:0}],unavailable:["Owner identity"],probability:null}];
+      currentStream().snapshot(advanced);
+      assert.match($("liquidity-cards").textContent,/Observed facts/);
+      assert.match($("liquidity-cards").textContent,/Possible absorption/);
+      assert.doesNotMatch($("liquidity-cards").textContent,/expired fixture/);
+      document.querySelector("[data-radar]").click();
+      assert.match($("detail-body").textContent,/Owner identity/);
+      $("detail-close").click();
+    });
+
+    await check("Discovery paginates beyond stream budget and keeps token risks unverified", async () => {
+      apiFixtures.scanner.items=Array.from({length:55},(_,i)=>({symbol:`FIXTURE${i} / TEST`,native_symbol:`fixture_${i}`,venue:"geckoterminal",market_type:"dex_pool",network:"fixture",pool_address:`pool${i}`,reserve_usd:1000,volume_24h_usd:500,unknown_risk_fields:{honeypot:null},risk_flags:[],last_seen_ts_ms:tick}));
+      $("scanner-refresh").click();await settle();
+      assert.equal(document.querySelectorAll("#scanner-rows tr").length,50);
+      assert.match($("scanner-rows").textContent,/Token safety unverified/);
+      assert.equal($("scanner-next").disabled,false);
+      $("scanner-next").click();await settle();
+      assert.equal(document.querySelectorAll("#scanner-rows tr").length,5);
+      assert.equal($("scanner-next").disabled,true);
+      document.querySelector("#scanner-rows tr").dispatchEvent(new window.KeyboardEvent("keydown",{key:"Enter",bubbles:true}));
+      assert.match($("detail-body").textContent,/"honeypot": null/);
+      $("detail-close").click();
+      $("scanner-prev").click();await settle();
+      $("scanner-venue").value="binance";$("scanner-venue").dispatchEvent(new window.Event("change"));await settle();
+      assert.equal(document.querySelectorAll("#scanner-rows tr").length,0);
+      assert.equal($("scanner-empty").hidden,false);
+    });
+
+    await check("Laboratory views reveal implemented families, missing data and immutable audit records", async () => {
+      apiFixtures.strategies.catalog.families=[{name:"trend",title:"Trend test family",status:"available",requirements:["closed_ohlcv"],missing_requirements:[]},{name:"wallet",title:"Wallet test family",status:"blocked",requirements:["wallet_history"],missing_requirements:["wallet_history"]}];
+      $("lab-refresh").click();await settle();
+      assert.match($("lab-content").textContent,/Trend test family/);
+      assert.match($("lab-content").textContent,/Requires: wallet_history/);
+      apiFixtures.indicators.items=[{name:"rsi",category:"momentum",description:"Synthetic registry response",required_bars:15}];
+      document.querySelector('[data-lab-view="indicators"]').click();await settle();
+      assert.match($("lab-content").textContent,/15 closed bars required/);
+      assert.equal(document.querySelectorAll('.lab-tab[aria-selected="true"]').length,1);
+      apiFixtures.experiments.audit=[{action:"fixture_rollback",subject:"fixture-version",created_ts_ms:tick,details:{reason:"Synthetic protocol test"}}];
+      document.querySelector('[data-lab-view="audit"]').click();await settle();
+      document.querySelector("[data-lab-record]").click();
+      assert.match($("detail-body").textContent,/Synthetic protocol test/);
+      $("detail-close").click();
+      assert.ok(apiCalls.every(call=>call.method==="GET"));
+    });
+
+    await check("Hostile discovery and registry text cannot inject markup", async () => {
+      const attack='<img src="advanced-fixture" onerror="window.__ui_attack=1">';
+      apiFixtures.scanner.items=[{symbol:attack,native_symbol:"test",venue:"geckoterminal",market_type:"dex_pool",risk_flags:[{kind:attack}],pool_address:attack}];
+      $("scanner-venue").value="";$("scanner-venue").dispatchEvent(new window.Event("change"));await settle();
+      apiFixtures.indicators.items=[{name:"test",description:attack,category:attack,required_bars:1}];
+      document.querySelector('[data-lab-view="indicators"]').click();await settle();
+      assert.match($("scanner-rows").textContent,/<img/);
+      assert.match($("lab-content").textContent,/<img/);
+      assert.equal(document.querySelectorAll('img[src="advanced-fixture"],[onerror]').length,0);
+      assert.equal(window.__ui_attack,undefined);
     });
 
     await check("No uncaught DOM runtime errors", () => {

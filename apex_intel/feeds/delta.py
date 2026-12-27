@@ -53,7 +53,7 @@ async def discover_delta_products(client: httpx.AsyncClient | None = None, *,
     """Read current live perpetual metadata, retaining reasons for rejected units."""
     api = PublicHTTP(REST_ORIGIN, client=client, stop=stop)
     cursor, seen_cursors, rows = None, set(), {}
-    for _ in range(50):
+    while True:
         params = {"contract_types": "perpetual_futures", "states": "live", "page_size": 100}
         if cursor:
             params["after"] = cursor
@@ -72,7 +72,6 @@ async def discover_delta_products(client: httpx.AsyncClient | None = None, *,
         if not isinstance(cursor, str) or cursor in seen_cursors:
             raise ValueError("Delta product pagination failed to progress")
         seen_cursors.add(cursor)
-    raise ValueError("Delta product metadata exceeded 50 pages; universe is incomplete")
 
 
 class DeltaCollector(StreamingCollector):

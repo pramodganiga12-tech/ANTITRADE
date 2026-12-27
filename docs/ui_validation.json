@@ -5,6 +5,11 @@
   "fixture_policy": "Artificial snapshots are test-only; no server mutation, database insert, market claim or performance evaluation",
   "local_api_snapshot_checked": true,
   "native_browser_visual_validation": false,
+  "reproduction": [
+    "npm install --prefix .ui-test-tools --ignore-scripts --no-audit --no-fund jsdom@31.3.0",
+    "NODE_PATH=\"$PWD/.ui-test-tools/node_modules\" node scripts/ui_smoke.cjs",
+    "Optionally append --base-url http://127.0.0.1:8765 while the local application is running"
+  ],
   "limitations": [
     "No browser screenshot or layout validation",
     "Native dialog focus/top-layer behavior uses a test shim",
@@ -65,15 +70,30 @@
       "status": "PASS"
     },
     {
+      "name": "Eight independent horizons retain conflict and expose closed-bar evidence",
+      "status": "PASS"
+    },
+    {
+      "name": "Liquidity radar separates observed facts, inference and expired hypotheses",
+      "status": "PASS"
+    },
+    {
+      "name": "Discovery paginates beyond stream budget and keeps token risks unverified",
+      "status": "PASS"
+    },
+    {
+      "name": "Laboratory views reveal implemented families, missing data and immutable audit records",
+      "status": "PASS"
+    },
+    {
+      "name": "Hostile discovery and registry text cannot inject markup",
+      "status": "PASS"
+    },
+    {
       "name": "No uncaught DOM runtime errors",
       "status": "PASS"
     }
   ],
-  "passed": 14,
-  "failed": 0,
-  "reproduction": [
-    "npm install --prefix .ui-test-tools --ignore-scripts --no-audit --no-fund jsdom@31.3.0",
-    "NODE_PATH=\"$PWD/.ui-test-tools/node_modules\" node scripts/ui_smoke.cjs",
-    "Optionally append --base-url http://127.0.0.1:8765 while the local application is running"
-  ]
+  "passed": 19,
+  "failed": 0
 }

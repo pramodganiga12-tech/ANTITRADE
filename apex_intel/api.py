@@ -14,6 +14,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .config import load_settings
 from .models import Settings
 from .runtime import Runtime
+from .indicators import DEFAULT_REGISTRY
 
 STATIC = Path(__file__).with_name("static")
 
@@ -29,7 +30,7 @@ def create_app(settings: Settings | None = None, *, collectors: bool = True) -> 
         finally:
             await runtime.close()
 
-    app = FastAPI(title="Apex Free Intelligence", version="0.1.0", lifespan=lifespan,
+    app = FastAPI(title="Apex Free Intelligence", version="0.2.0", lifespan=lifespan,
                   docs_url=None, redoc_url=None)
     app.state.runtime = runtime
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "[::1]", "testserver"])
@@ -73,6 +74,45 @@ def create_app(settings: Settings | None = None, *, collectors: bool = True) -> 
                 "evaluation": "Gate last evaluated at application startup. Run research-quality after collecting a dataset.",
                 "historical_strategy_search_enabled": False}
 
+    @app.get("/api/technical")
+    async def technical():
+        from .models import now_ms
+        return {"items": runtime.technical.snapshot(now_ms()), "history": runtime.history_status,
+                "resources": runtime.technical.status(),
+                "timeframes": ["1m", "5m", "15m", "1h", "4h", "1d", "1w", "1M"]}
+
+    @app.get("/api/indicators")
+    async def indicators():
+        return {"items": DEFAULT_REGISTRY.list_specs(), "registry_extensible": True,
+                "calibration": "Indicator values and regimes are descriptive, not outcome probabilities"}
+
+    @app.get("/api/liquidity")
+    async def liquidity():
+        from .models import now_ms
+        return {"items": runtime.liquidity.snapshot(now_ms()), "probabilities_calibrated": False}
+
+    @app.get("/api/scanner")
+    async def scanner(venue: str | None = Query(None, max_length=40),
+                      q: str = Query("", max_length=120), limit: int | None = Query(None, ge=1, le=1000),
+                      offset: int = Query(0, ge=0), eligible_only: bool = False):
+        return runtime.discovery.page(venue=venue, query=q, limit=limit or runtime.settings.discovery_page_size, offset=offset, eligible_only=eligible_only)
+
+    @app.get("/api/discovery")
+    async def discovery():
+        return {"catalogue": runtime.discovery.summary(), "rotation_proposal": runtime.rotation_proposal(),
+                "active_symbols": runtime.active_symbols, "automatic_rotation": runtime.settings.auto_rotate_symbols}
+
+    @app.get("/api/strategies")
+    async def strategies(limit: int = Query(100, ge=1, le=1000), offset: int = Query(0, ge=0)):
+        return {"status": runtime.strategy_lab.status(), "catalog": runtime.strategy_lab.catalog(limit=limit, offset=offset),
+                "autonomy": runtime.autonomy_status}
+
+    @app.get("/api/experiments")
+    async def experiments(limit: int = Query(50, ge=1, le=1000), offset: int = Query(0, ge=0)):
+        return {"items": runtime.strategy_lab.list_experiments(limit=limit, offset=offset),
+                "versions": runtime.experiments.list_versions(limit=limit, offset=offset),
+                "audit": runtime.experiments.list_audit(limit=limit, offset=offset)}
+
     @app.get("/api/events")
     async def events(venue: str | None = Query(None, max_length=40),
                      symbol: str | None = Query(None, max_length=80),
@@ -80,7 +120,7 @@ def create_app(settings: Settings | None = None, *, collectors: bool = True) -> 
                      start_ms: int | None = Query(None, ge=1),
                      as_of_ms: int | None = Query(None, ge=1),
                      limit: int = Query(100, ge=1, le=1000)):
-        allowed = {"trade", "book", "ticker", "candle", "quality", "universe"}
+        allowed = {"trade", "book", "ticker", "candle", "history_candle", "quality", "universe"}
         if kind is not None and kind not in allowed:
             raise HTTPException(422, "Unknown event kind")
         result = list(runtime.store.replay(venue=venue, symbol=symbol, kind=kind,

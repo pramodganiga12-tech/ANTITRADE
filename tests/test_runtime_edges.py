@@ -186,7 +186,7 @@ class CollectorAPIIntegrationTests(unittest.IsolatedAsyncioTestCase):
         def fixture_client(*args, **kwargs):
             return real_client(transport=httpx.MockTransport(handle), trust_env=False)
 
-        app = create_app(Settings(database_path=":memory:", enable_delta=False, binance_symbols=["BTCUSDT"], enable_history_seed=False, enable_discovery=False))
+        app = create_app(Settings(database_path=":memory:", enable_delta=False, binance_symbols=["BTCUSDT"], enable_history_seed=False, enable_discovery=False, enable_incremental_books=False))
         api_client = real_client(transport=httpx.ASGITransport(app=app), base_url="http://localhost", trust_env=False)
         with patch("apex_intel.feeds.common.httpx.AsyncClient", side_effect=fixture_client), \
              patch("apex_intel.feeds.common.websockets.connect", return_value=socket):

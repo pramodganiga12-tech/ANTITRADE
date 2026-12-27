@@ -14,11 +14,13 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const vm = require("node:vm");
 const { JSDOM, VirtualConsole } = require("jsdom");
 
 const root = path.resolve(__dirname, "..");
 const html = fs.readFileSync(path.join(root, "apex_intel/static/index.html"), "utf8");
 const script = fs.readFileSync(path.join(root, "apex_intel/static/app.js"), "utf8");
+const researchScript = fs.readFileSync(path.join(root, "apex_intel/static/research.js"), "utf8");
 const argIndex = process.argv.indexOf("--base-url");
 const baseURL = argIndex >= 0 ? process.argv[argIndex + 1] : null;
 if (baseURL && !["127.0.0.1", "localhost", "[::1]"].includes(new URL(baseURL).hostname)) {
@@ -44,16 +46,20 @@ const apiFixtures = {
   strategies: {catalog: {families: []}},
   experiments: {items: [], versions: [], audit: []},
   indicators: {items: []},
+  opportunities: {items: [], total: 0, has_more: false},
 };
 window.fetch = async (input, options={}) => {
   const url = new URL(input, "http://127.0.0.1:8765");
-  apiCalls.push({path:url.pathname, method:options.method || "GET"});
+  apiCalls.push({path:url.pathname, query:Object.fromEntries(url.searchParams), method:options.method || "GET"});
   const key = url.pathname.split("/").at(-1);
   let value = JSON.parse(JSON.stringify(apiFixtures[key] || {}));
   const offset = Number(url.searchParams.get("offset") || 0), limit = Number(url.searchParams.get("limit") || 50);
   if (key === "scanner") {
     const filtered = value.items.filter(item => (!url.searchParams.get("venue") || item.venue === url.searchParams.get("venue")) && (!url.searchParams.get("q") || item.symbol.toLowerCase().includes(url.searchParams.get("q").toLowerCase())));
     value = {items:filtered.slice(offset,offset+limit),total:filtered.length,offset,limit,has_more:offset+limit<filtered.length};
+  } else if (key === "opportunities") {
+    const filtered=value.items.filter(item=>(!url.searchParams.get("outcome") || item.outcome===url.searchParams.get("outcome")) && (!url.searchParams.get("symbol") || item.symbol===url.searchParams.get("symbol")));
+    value={items:filtered.slice(offset,offset+limit),total:filtered.length,offset,limit,has_more:offset+limit<filtered.length};
   } else if (key === "strategies") value.catalog.families=value.catalog.families.slice(offset,offset+limit);
   else if (key === "experiments") for(const name of ["items","versions","audit"]) value[name]=value[name].slice(offset,offset+limit);
   return {ok:true,status:200,json:async()=>value};
@@ -81,7 +87,10 @@ window.HTMLDialogElement.prototype.showModal = function () { this.open = true; }
 window.HTMLDialogElement.prototype.close = function () { this.open = false; };
 // Clock interval is irrelevant to state interactions; prevent a background timer.
 window.setInterval = () => 1;
-window.eval(script);
+// Classic script execution shares top-level lexical bindings just as the two
+// deferred browser scripts do; separate strict eval calls would not.
+vm.runInContext(script, dom.getInternalVMContext(), {filename:"app.js"});
+vm.runInContext(researchScript, dom.getInternalVMContext(), {filename:"research.js"});
 
 const tick = 1_800_000_000_000;
 const clone = value => JSON.parse(JSON.stringify(value));
@@ -388,6 +397,110 @@ function populatedSnapshot() {
       assert.match($("scanner-rows").textContent,/<img/);
       assert.match($("lab-content").textContent,/<img/);
       assert.equal(document.querySelectorAll('img[src="advanced-fixture"],[onerror]').length,0);
+      assert.equal(window.__ui_attack,undefined);
+    });
+
+    const depthFixture=emptySnapshot();
+    depthFixture.server_ts_ms=tick+2000;
+    depthFixture.orderbooks=[{venue:"binance",symbol:"BTC/USDT",source:"fixture",valid:true,fresh:true,status:"synchronized",bid_levels:5000,ask_levels:5000,continuity_verified:true,full_depth_known:false,gap_detection:"exchange_sequence",snapshot_event_id:"fixture-snapshot"}];
+    depthFixture.microstructure=[{venue:"binance",symbol:"BTC/USDT",status:"observed",quote_asset:"USDT",base_asset:"BTC",observed_ts_ms:tick,bands:[{distance_bps:25,bid_quote:1000,ask_quote:1500,bid_band_complete:true,ask_band_complete:false}],depth_change:{bid_depth_drop_fraction:.2,ask_depth_drop_fraction:.1},flow_accounting:{executed_buy_base:2,executed_sell_base:1,bid_reduced_base:4,ask_reduced_base:3,full_window_observed:false,cancelled_base:null},displayed_capacity_50bps:{participation:.01,buy_quote:50,sell_quote:40}}];
+    depthFixture.price_discovery={groups:[{base_asset:"BTC",quote_asset:"USDT",market_type:"spot",status:"comparable",venues:[{venue:"binance",mid:100,deviation_from_median_bps:-1},{venue:"okx",mid:100.02,deviation_from_median_bps:1}],flow_agreement_fraction:null,flow_eligible_venues:0,pairs:[{lead_lag:{status:"insufficient_variation_or_pairs",causality_established:false}}]}],excluded:[],spot_perpetual_basis:[]};
+
+    await check("Reconstructed books expose depth boundaries and never claim cancelled volume",()=>{
+      currentStream().snapshot(depthFixture);
+      assert.match($("book-status").textContent,/Bounded known range/);
+      assert.match($("book-status").textContent,/Sequence continuity checked/);
+      assert.match($("depth-metrics").textContent,/Confirmed cancellationsUnavailable/);
+      assert.match($("depth-metrics").textContent,/partial or warming window/);
+      document.querySelector("[data-book]").click();
+      assert.match($("detail-body").textContent,/fixture-snapshot/);
+      $("detail-close").click();
+      assert.equal($("depth-market").value,"binance|BTC/USDT");
+      assert.ok([...$("venue-filter").options].some(o=>o.value==="coinbase"));
+    });
+
+    await check("Heatmap displays only observed levels and marks unknown frames",async()=>{
+      const frame={venue:"binance",symbol:"BTC/USDT",valid:true,fresh:true,status:"synchronized",bids:[["99","2"]],asks:[["101","3"]],bid_levels:5000,ask_levels:5000,known_bid_price_floor:"98",known_ask_price_ceiling:"102",sequence:10,source:"fixture",snapshot_event_id:"fixture-snapshot"};
+      apiFixtures.heatmap={venue:"binance",symbol:"BTC/USDT",frames:[{...frame,ts_ms:tick},{...frame,ts_ms:tick+1000,valid:false,status:"resync_required",bids:[],asks:[]},{...frame,ts_ms:tick+2000,sequence:12}],gaps:[{code:"BOOK_SEQUENCE_GAP"}],coverage:{valid_frames:2,total_frames:3,continuity_verified:false},exhausted:false};
+      $("heatmap-load").click();await settle();
+      assert.equal(document.querySelectorAll("#heatmap-chart .unknown-column").length,1);
+      assert.equal(document.querySelectorAll("#heatmap-chart .depth-cell").length,4);
+      assert.match($("heatmap-status").textContent,/2\/3/);
+      assert.match($("heatmap-status").textContent,/continuity is incomplete/);
+      $("replay-back").click();
+      assert.match($("replay-frame-note").textContent,/Liquidity unknown/);
+      $("replay-inspect").click();
+      assert.match($("detail-body").textContent,/resync_required/);
+      $("detail-close").click();
+    });
+
+    await check("Receipt-ordered event replay is inspectable without a write request",async()=>{
+      apiFixtures.replay={count:1,has_more:false,next_cursor:null,events:[{event_id:"fixture-raw-delta",venue:"binance",symbol:"BTC/USDT",kind:"book_delta",received_ts_ms:tick+50,event_ts_ms:tick,source:"fixture",payload:{sequence:11,event_time_verified:true}}]};
+      $("timeline-load").click();await settle();
+      assert.equal(document.querySelectorAll("#timeline-rows tr").length,1);
+      assert.equal($("timeline-next").disabled,true);
+      document.querySelector("#timeline-rows tr").dispatchEvent(new window.KeyboardEvent("keydown",{key:"Enter",bubbles:true}));
+      assert.match($("detail-body").textContent,/fixture-raw-delta/);
+      $("detail-close").click();
+      assert.ok(apiCalls.every(call=>call.method==="GET"));
+    });
+
+    await check("Cross-venue evidence keeps quote identity and causal uncertainty visible",()=>{
+      assert.match($("cross-venue-groups").textContent,/BTC \/ USDT/);
+      assert.match($("basis-rows").textContent,/matching quote assets/);
+      document.querySelector("[data-comparison]").click();
+      assert.match($("detail-body").textContent,/"causality_established": false/);
+      assert.match($("detail-body").textContent,/waiting|insufficient_variation_or_pairs/);
+      $("detail-close").click();
+    });
+
+    await check("Displayed impact distinguishes partial depth from a full fill",async()=>{
+      apiFixtures.impact={status:"partial_known_depth",filled_base:".25",unfilled_base:".75",displayed_vwap:"101",cost_including_fee_bps:"110",orders_submitted:false};
+      $("impact-run").click();await settle();
+      assert.match($("impact-result").textContent,/partial known depth/);
+      assert.match($("impact-result").textContent,/remaining 0.75000000/);
+      assert.match($("impact-result").textContent,/Static observations only/);
+      assert.ok(apiCalls.every(call=>call.method==="GET"));
+    });
+
+    await check("Opportunity memory paginates and exposes precursor evidence without labelling unknown misses",async()=>{
+      apiFixtures.opportunities.items=Array.from({length:55},(_,i)=>({id:`fixture-memory-${i}`,venue:"binance",symbol:"FIXTURE/TEST",event_family:"E4",outcome:"expansion",horizon_ms:86400000,regime:null,anchor_ts_ms:tick}));
+      for(let i=0;i<55;i++)apiFixtures[`fixture-memory-${i}`]={opportunity_id:`fixture-memory-${i}`,precursors:[{label:"24h",evidence_status:"unavailable"}],strategy_misses:{status:"monitoring_eligibility_unknown"}};
+      $("memory-refresh").click();await settle();
+      assert.equal(document.querySelectorAll("#memory-rows tr").length,50);
+      assert.equal($("memory-next").disabled,false);
+      $("memory-next").click();await settle();
+      assert.equal(document.querySelectorAll("#memory-rows tr").length,5);
+      document.querySelector("#memory-rows tr").dispatchEvent(new window.KeyboardEvent("keydown",{key:"Enter",bubbles:true}));await settle();
+      assert.match($("detail-body").textContent,/monitoring_eligibility_unknown/);
+      assert.match($("detail-body").textContent,/24h/);
+      $("detail-close").click();
+      input("memory-outcome","failed_breakout");await settle();
+      assert.equal($("memory-empty").hidden,false);
+    });
+
+    await check("Offline saved symbols support historical replay without a live book",async()=>{
+      currentStream().snapshot(emptySnapshot());
+      input("recorded-venue","delta");input("recorded-symbol","BTC/USD:PERP");
+      $("timeline-load").click();await settle();
+      const request=apiCalls.filter(call=>call.path==="/api/replay").at(-1);
+      assert.equal(request.query.venue,"delta");assert.equal(request.query.symbol,"BTC/USD:PERP");
+      assert.equal(document.querySelectorAll("#timeline-rows tr").length,1);
+      input("recorded-symbol","");
+      assert.equal($("timeline-next").disabled,true);
+      assert.equal($("timeline-table").hidden,true);
+    });
+
+    await check("Research views escape hostile instrument and memory text",async()=>{
+      const hostile='<img src="research-fixture" onerror="window.__ui_attack=1">';
+      const malicious=clone(depthFixture);malicious.orderbooks[0].symbol=hostile;malicious.price_discovery.groups[0].base_asset=hostile;
+      currentStream().snapshot(malicious);
+      assert.match($("book-status").textContent,/<img/);
+      assert.match($("cross-venue-groups").textContent,/<img/);
+      apiFixtures.opportunities.items=[{id:"fixture-hostile",symbol:hostile,venue:hostile,event_family:hostile,outcome:"expansion",horizon_ms:1000}];
+      input("memory-outcome","");await settle();
+      assert.match($("memory-rows").textContent,/<img/);
+      assert.equal(document.querySelectorAll('img[src="research-fixture"],[onerror]').length,0);
       assert.equal(window.__ui_attack,undefined);
     });
 

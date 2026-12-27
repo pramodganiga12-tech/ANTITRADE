@@ -1,0 +1,79 @@
+{
+  "database_path": "data/apex.sqlite3",
+  "host": "127.0.0.1",
+  "port": 8765,
+  "binance_symbols": [
+    "BTCUSDT"
+  ],
+  "delta_symbols": [
+    "BTCUSD"
+  ],
+  "okx_symbols": [
+    "BTC-USDT"
+  ],
+  "bybit_symbols": [
+    "BTCUSDT"
+  ],
+  "coinbase_symbols": [
+    "BTC-USD"
+  ],
+  "deribit_symbols": [
+    "BTC-PERPETUAL"
+  ],
+  "enable_binance": true,
+  "enable_delta": true,
+  "enable_okx": true,
+  "enable_bybit": true,
+  "enable_coinbase": true,
+  "enable_deribit": true,
+  "enable_incremental_books": true,
+  "orderbook_snapshot_depth": 5000,
+  "orderbook_max_levels_per_side": 50000,
+  "orderbook_max_buffered_deltas": 2000,
+  "orderbook_projection_depth": 20,
+  "replay_event_budget": 100000,
+  "forensics_event_budget": 100000,
+  "cross_venue_window_seconds": 120,
+  "cross_venue_max_skew_ms": 2000,
+  "microstructure_sample_ms": 1000,
+  "microstructure_history_samples": 300,
+  "max_symbols": 8,
+  "stale_after_ms": 15000,
+  "max_event_lag_ms": 5000,
+  "max_clock_skew_ms": 2000,
+  "feature_window_seconds": 120,
+  "baseline_window_seconds": 600,
+  "min_trades": 30,
+  "min_window_seconds": 60,
+  "queue_capacity": 10000,
+  "paper_initial_cash": 10000.0,
+  "paper_order_quote": 100.0,
+  "paper_fee_bps": 10.0,
+  "paper_slippage_bps": 5.0,
+  "paper_max_positions": 3,
+  "paper_participation": 0.01,
+  "max_spread_bps": 25.0,
+  "retention_days": 7,
+  "disk_stop_mb": 512,
+  "database_max_mb": 2048,
+  "enable_advanced_intelligence": true,
+  "enable_history_seed": true,
+  "indicator_bars": 240,
+  "enable_discovery": true,
+  "enable_dex_discovery": false,
+  "discovery_interval_seconds": 300,
+  "discovery_request_budget": 6,
+  "discovery_page_size": 100,
+  "auto_rotate_symbols": false,
+  "rotation_interval_seconds": 900,
+  "enable_autonomous_research": false,
+  "research_interval_seconds": 900,
+  "research_trials_per_cycle": 4,
+  "research_bar_budget": 20000,
+  "research_validation_bar_budget": 100000,
+  "research_min_trades": 30,
+  "research_min_paper_observations": 100,
+  "liquidity_window_seconds": 60,
+  "liquidity_alert_cooldown_seconds": 120,
+  "mode": "shadow"
+}

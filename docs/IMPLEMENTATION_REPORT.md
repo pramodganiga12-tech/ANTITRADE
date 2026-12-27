@@ -1,334 +1,212 @@
-# ANTITRADE Free v0.2.0 — implementation and verification report
+# ANTITRADE Free v0.3.0 — liquidity reconstruction and research intelligence
 
-**Prepared: 27 December 2026 (India time).**
+**Prepared: 27 December 2026, India time.**
 
-Version 0.2 extends the working free ANTITRADE application with real indicator
-calculations, independent multi-timeframe context, expiring liquidity hypotheses,
-persistent CEX/DEX discovery and a governed strategy laboratory. It preserves
-the original event journal, seven-stage lifecycle, public collectors and spot
-paper portfolio. No paid API, model subscription, cloud database or API key was
-added. No real historical strategy search or predictive training was run.
+Version 0.3 implements the next evidence layer requested for ANTITRADE: continuous public L2 reconstruction, historical book and trade replay, four additional exchange adapters, cross-venue observations, Delta historical context, Opportunity Forensics and permanent Opportunity Memory. The indicator registry remains at 24 families. Existing lifecycle, paper, discovery and strategy-laboratory behavior is preserved behind the new raw-data layer.
 
-Repository: https://github.com/pramodganiga12-tech/ANTITRADE
+This is the v0.3 research infrastructure milestone. The later on-chain, fitted-ML, options/gamma and autonomous-learning phases remain on the roadmap. This release does not establish profitable predictions or institutional ownership of orders.
 
-Review: https://github.com/pramodganiga12-tech/ANTITRADE/pull/1
+- Repository: https://github.com/pramodganiga12-tech/ANTITRADE
+- Review: https://github.com/pramodganiga12-tech/ANTITRADE/pull/1
+- Development branch: `codex/free-intelligence-v0.1`, retained for continuity.
+- Previous implementation report: `docs/V02_IMPLEMENTATION_REPORT.md`.
 
-The release continues the existing `codex/free-intelligence-v0.1` development
-branch and draft PR. The branch name is retained for continuity; the application
-and package version are 0.2.0. Main remains a separate review/merge decision.
+The software uses Python, SQLite and the existing open-source application dependencies. No paid data subscription, model API, API key, database server, GPU or new runtime dependency is required. The MIT license covers application code, not exchange data. Electricity, internet, hardware and disk remain the operator's costs; public services retain their own access and usage limits.
 
-## 1. Delivered features
+## 1. Delivered capabilities
 
-| Addition | Working behavior | Practical qualification |
+| Capability | Implemented behavior | Evidence boundary |
 | --- | --- | --- |
-| Indicator registry | 24 implemented families, trusted callable registration, parameter validation, explicit warm-up and finite outputs | Registration is extensible; no fabricated values when data is insufficient |
-| Eight-timeframe desk | 1m, 5m, 15m, 1h, 4h, daily, weekly and monthly closed-bar context | Horizons remain independent and conflicting directions are visible |
-| Native history for display | Public Binance native-interval seed, actual receipt time, UTC calendar checks and targeted stale-horizon refresh | Display imports cannot become live research or paper evidence |
-| Liquidity radar | Eight expiring hypotheses with facts, inference, missing fields and source IDs | Snapshot-based hypotheses are uncalibrated and cannot identify hidden orders or owners |
-| Persistent market scanner | Binance/Delta listings plus GeckoTerminal new/trending pool observations, searchable pages and provider cursors | Observed provider coverage is explicit; it is not every token on every chain |
-| Fair stream allocation | Configured/paper-position pins, eligible fresh metadata, least recently allocated rotation and reconnect warm-up | Optional rotation is off by default; allocation does not prove successful delivery |
-| Strategy registry | 18 family definitions, deterministic combinations/mutation, lineage and durable pending hypotheses | Nine OHLCV families are available; eight condition adapters need missing causal data; ML is catalogue-only |
-| Strategy evaluation | Real-data gate, chronological splits, receipt-aware entries, modeled costs, capacity proxy, trial memory and single-use holdout | Execution is a long-only candle-reference simulation; no real dataset was searched |
-| Shadow governance | Frozen validation artifacts, prospective intents/outcomes, champion/challenger checks, monitoring/retirement and rollback | A historical score alone cannot promote a strategy; approval is shadow-only |
-| Expanded dashboard | Scanner, timeframe matrix, liquidity radar, laboratory tabs, indicator registry, experiment/version/audit views | Existing market watch, feeds, evidence journal, paper account and quality gate remain |
-| Audit retention | Research sidecar references join legacy protected evidence during CLI pruning | Active/unrecovered research runs block pruning; explicit backups and stopped collection remain required |
-| Resource controls | Shared disk ceiling for all databases, bounded active markets/bar windows, configurable scan/work/page budgets | No arbitrary lifetime catalogue or trial-count ceiling; host capacity remains finite |
+| Incremental L2 | Native snapshots and absolute-size deltas, exact decimal prices, connection epochs, sequence rules, checksums where provided, resynchronization | Public aggregate liquidity; provider and local depth limits remain explicit |
+| Historical market reconstruction | Original receipt-ordered trade/book/quality pages, independent state replay, heatmaps, frame scrubbing and source inspection | Recorded history only; unknown intervals and out-of-range prices remain unknown |
+| Additional venues | OKX spot, Bybit spot, Coinbase Exchange spot and Deribit inverse perpetual adapters and metadata discovery | Optional subscriptions; observed provider access and protocol limits are shown |
+| Cross-venue discovery | Same-quote price divergence, descriptive relative anomalies, lead/lag, flow agreement, volume-share migration and spot/perpetual basis | No stablecoin equivalence, causal inference or executable-arbitrage claim |
+| Depth research | 10/25/50/100 bps bands, depth loss and centroid migration, visible additions/reductions, executed-flow totals | Exact cancellation attribution and ownership remain unavailable |
+| Displayed cost scenario | Decimal buy/sell sweep with participation, VWAP, fees, worst level and unfilled remainder | Static published-book scenario; no refill, queue priority or future-impact model |
+| Delta historical context | Seven native candle intervals and complete UTC-calendar months from retained daily components | Imported display history; native volume units remain unverified |
+| Opportunity Forensics | 24h, 12h, 4h, 1h and immediate five-minute precursor windows, actual alert/intention/outcome joins, missing evidence | Gated descriptive reconstruction; no retrospective strategy scoring |
+| Opportunity Memory | Permanent SQLite outcomes, immutable report revisions, evidence references, queue leases, recovery and searchable pages | No lifetime row cap; finite storage and point-in-time covariate availability still apply |
+| Dashboard and API | L2 states, heatmap/replay controls, impact form, comparison cards, paginated memory and report inspection | Read-only HTTP; page views never start a historical strategy search |
 
-### Indicator families
+The existing absorption-like persistence and qualified replenishment hypotheses now receive the reconstruction's journaled compact compatibility view. They remain explicit inferences requiring observed trades and price-level behavior. A visual pattern does not prove an iceberg, an institution, manipulation or a beneficial owner. Deep-band research uses the retained reconstructed state separately.
 
-SMA, EMA, WMA, RSI, MACD, ATR, ADX, Bollinger bands, Keltner channels, Supertrend,
-Ichimoku, Stochastic, OBV, MFI, rolling VWAP, anchored VWAP, realized volatility,
-z-score, rate of change, approximate volume profile, causal structure/gaps,
-relative volume, Donchian channels and Chaikin money flow.
+## 2. Collection, units and depth coverage
 
-Formula conventions and limitations are documented in `docs/INDICATORS.md`.
-Volume profile from OHLCV is explicitly an approximation; it is not exchange
-volume-at-price. Anchored VWAP requires an explicit valid anchor. Wilder/EMA
-seeds and displaced Ichimoku interpretation are documented. Missing warm-up,
-invalid inputs or faulty extension output produce unavailable/invalid results.
+The runtime persists raw events before reconstructing a book. It then persists each derived compatibility projection before the legacy intelligence or paper engine can consume it. Raw snapshots, deltas, original payloads, native sequences, exchange times and actual receipt times remain available for replay.
 
-### Independent timeframes and historical availability
+| Venue | Implemented public feed | Coverage and continuity |
+| --- | --- | --- |
+| Binance Spot | Diff-depth stream, REST bootstrap, aggregate trades, closed one-minute candles | Default 5,000 levels per side at bootstrap; buffered update-ID ranges must bridge the snapshot. Unchanged deeper levels remain unknown |
+| Delta India | `ob_updates`, trades and existing derivative context | Full published snapshot within the local cap; exact-next sequence and native-string CRC32; verified vanilla contract multiplier |
+| OKX Spot | Public `books` and trades | 400 levels per side; previous/current sequence linkage, including valid native sequence resets; deprecated checksum is not treated as verified |
+| Bybit Spot | Public 1,000-level orderbook and trades | Increasing IDs and explicit snapshot resets; skipped IDs alone do not establish loss; RPI orders are outside the channel |
+| Coinbase Exchange | Free `level2_batch` and matches | Published full aggregate snapshot, 50 ms batching, transport-only book continuity; maker side is converted to aggressor side |
+| Deribit | Public 100 ms book and trades | Previous/current change-ID linkage; inverse native sizes are already quote notional and convert to base by dividing by price |
 
-The technical engine accepts only closed observations, uses Monday-based UTC
-weeks and actual calendar months, and rejects incomplete or contradictory
-intervals. Missing minute groups are never interpolated. Late receipts cannot
-retroactively manufacture a complete aggregate. Stale horizons retain labeled
-historical measurements while current direction becomes unavailable.
+The default local cap is 10,000 levels per side. An oversized book is rejected, never silently trimmed into an apparently complete state. The optional `config.multivenue.json` selects one BTC instrument on each of the six venues and raises that explicit cap to 50,000 for Coinbase's large snapshot. Default core configuration continues to use Binance and Delta BTC/ETH only.
 
-Initial public history is stored as `history_candle` with `source=import` and its
-actual collection time. It provides present technical context; it does not assert
-that a historical observer possessed those values at the original close. The
-live research gate scans normal `candle` events. The runtime routes display
-imports only to the technical engine, so they cannot create legacy lifecycle
-signals, paper entries, live feed health or prospective research credit.
+An unknown initial boundary cannot be filled by a later isolated changed level. If the executable projection crosses outside verified coverage, the engine invalidates it and requests a fresh snapshot. Duplicate prices, invalid quantities, crossed/locked books, checksum failures, wrong epochs, receipt regressions and resource exhaustion also fail closed. Retired epochs cannot silently return.
 
-Binance spot has the implemented native history adapter. Delta's current stream
-provides trade/book/derivative observations but no native candle history in this
-release; its technical horizons correctly remain unavailable.
+Native exchange sequence and the local `analysis_sequence` remain separate. The latter lets legacy consumers accept a valid linked sequence reset without mistaking it for loss. An empty same-sequence keepalive cannot refill the paper account's participation allowance against the same displayed book.
 
-### Liquidity hypotheses
+### Trade gaps and publication delays
 
-The independent overlay supports pre-accumulation watch, absorption-like
-persistence, same-price bid replenishment, liquidity deterioration, bounded
-liquidity redistribution, relatively large executed prints, supply-pressure
-watch and verified same-instrument OI/price divergence.
+A missing trade sequence resets trade-flow evidence and pending paper entries. It does not force reconnection of an independently verified L2 chain. Only a narrow allowlist of explicitly trade-scoped diagnostics has that behavior; transport, book and unscoped quality faults still invalidate books.
 
-Replenishment requires selling, observed depletion and later recovery at the same
-price. Unchanged snapshots, wrong-side trades and disappearance outside the
-visible book boundary cannot establish that inference. Funding keeps its native
-unverified unit status. Deltas are not mixed across venues or quote currencies.
+Gap records retain missing sequence ranges, original/current identities and connection epochs. Deribit delayed Block RFQ prints are retained as audit context with their original execution time, provider publication time and actual receipt. They do not enter current flow or become evidence supposedly known earlier. Previously unseen regressive prints are audited instead of silently discarded.
 
-Hypotheses expire, age and invalidate. Exact contributing IDs are retained in
-alerts; snapshot ID previews disclose truncation. Displayed probabilities remain
-null. Overlay alerts share the evidence journal but never call the original
-paper-entry callback. The original seven lifecycle states remain unchanged.
+Deribit's [10 November 2026 release notice](https://support.deribit.com/hc/en-us/articles/40275495462301-10-November-2026) documents delayed public trade publication and an eight-hour delay in public OI. This adapter subscribes to books and trades; it claims no real-time Deribit OI.
 
-### Discovery and token risk facts
+Primary protocol sources and per-venue qualifications are recorded in `docs/ORDERBOOK.md` and `docs/MULTIVENUE.md`.
 
-The catalogue retains first/last observations and source records independently
-of the active stream budget. Complete authoritative CEX refreshes can retire
-missing listings within their scope. Partial responses cannot retire unrelated
-markets, reparent authoritative membership or resurrect removed listings. Old
-responses cannot overwrite newer metadata.
+## 3. Historical reconstruction and liquidity measurements
 
-GeckoTerminal observations include pool/network/DEX identity, addresses when
-supplied, reported reserves/volume, transaction counts and pool creation time.
-Identity contradictions are rejected. First seen is not listing time; pool
-creation is not token creation. Transaction counts are not unique wallet counts.
-Thin liquidity, high turnover and new-pool flags are transparent research filters,
-not proof of safety or manipulation. Holder concentration, unique buyers,
-mint/freeze authority, LP locks and honeypot status remain null.
+Replay uses original `(received_ts_ms, insertion_id)` ordering. Both receipt and market timestamps constrain an as-of view. A fresh standalone engine reconstructs each heatmap without mutating the live collector, paper account or strategy lab. It includes the required epoch prefix, including Binance diffs received before the REST snapshot that they eventually bridge.
 
-The free provider's ten-page new/trending limits are explicit. The adapter keeps
-cursors and all observed records while conservatively pacing requests and
-respecting cooldowns. This is bounded provider coverage, not exhaustive global
-or historical universe reconstruction. See `docs/DISCOVERY.md`.
+The heatmap represents observed price levels. Missing checkpoints, stale frames, gaps, reconnects, unsupported continuity and exhausted budgets are explicit. A gap between two valid sampled columns remains in the coverage report. Future-timestamped receipts form an ordering barrier; later updates cannot bypass them to create a falsely complete book. A zero-looking unknown column does not mean zero liquidity.
 
-## 2. Research execution and promotion
+Raw timeline pages retain events between sampled columns. The dashboard exposes original times, sequences and source IDs. A saved canonical venue/symbol can be entered manually to inspect history while live collectors are offline.
 
-The production cycle requires an explicit configuration opt-in and a fresh
-validation of the real event database before loading a dataset or evaluating
-candidates. The base gate requires at least seven continuous days of valid live
-closed candles and complete scanning. Archive-only data, synthetic contamination,
-invalid/conflicting candles and missing intervals cannot pass. Downloaded display
-history cannot qualify. The scan work budget is configurable and fails closed
-when exhausted; it never silently truncates and passes.
+Reconstruction is limited by event count, depth-weighted work, raw bytes and a cooperative deadline. The dashboard permits two concurrent reconstruction requests and uses the default five-second deadline. Exhaustion produces empty unknown remaining frames with the limiting reason. CLI time/work overrides support deliberate longer offline reconstruction. No partially processed stream is presented as complete; an atomic validation is never interrupted midway. Exact defaults and work-unit definitions are in `docs/OPPORTUNITY_MEMORY.md`.
 
-Hypothesis generation can run without data, but only writes experimental
-definitions and queue entries. It does not produce scores or count as a trial.
-All started actual trials, including failed or interrupted attempts, contribute
-to selection accounting. Dataset identity includes exact OHLCV, instrument,
-source, event IDs, market timestamps and receipt timestamps.
+A short requested window can require a long preceding snapshot/delta epoch. This release does not compact long epochs into periodic local replay checkpoints. Long uninterrupted sessions can therefore exhaust dashboard reconstruction budgets; raw event pages remain available, and deliberate offline replay can use larger explicit limits. Periodic checkpoint acceleration is a further operational improvement.
 
-The evaluator freezes chronological 60/20/20 development, validation and final
-holdout partitions. Features use closed prefixes. A delayed signal cannot execute
-at an already-past opening price. Purging uses actual outcome availability plus
-embargo. Only the validation-selected candidate opens the final holdout; an
-atomic reservation prevents overlapping holdout reuse after failure or restart.
+Depth bands report quantities, level counts, weighted distance centroids and whether each band lies fully within known coverage. Adjacent comparable samples describe depth loss and liquidity movement. Executed buys/sells and visible size reductions remain separate: a reduction can reflect trading, cancellation or other book changes. `cancelled_base` and `executed_to_cancelled_ratio` stay null.
 
-Costs include fees and adverse slippage on both sides. Capacity uses previously
-observed candle volume, not future entry volume. Wealth and order allocation
-compound consistently. Maximum drawdown includes observed candle-close liquidation
-marks within held positions, not only final trade outcomes. These remain candle
-references, not verified exchange fills, intrabar path reconstruction or L2 capacity.
+The impact form sweeps known fresh levels with the requested participation fraction. Any unfilled remainder stays unpriced. Fees and adverse price cost are explicit scenarios. The displayed-capacity panel is a fraction of observed 50 bps depth; sustainable strategy capacity remains unestimated.
 
-The implemented statistical screen uses an exact one-sided sign test with the
-independent-sign assumption disclosed, lifetime Bonferroni correction, summable
-trial-ordinal alpha spending and additional spending across prospective looks.
-It is not DSR or a calibrated forecast. Nonoverlapping trades do not establish
-independent signs in financial data; robustness still needs real study.
+### Same-instrument comparison
 
-A computed artifact is bound to its trial, data manifest, policies and costs.
-Prospective intents are registered before the planned entry open, and later
-live receipts supply the whole observed path. Model sizing, participation and
-costs stay frozen after configuration changes. Observation and account updates
-commit atomically, including duplicate/interrupted-checkpoint recovery.
+Price discovery groups identical base, quote and market type. USD, USDT and USDC are not substituted for one another. Spot/perpetual basis requires matching base and quote and sufficiently aligned receipts. Stale or skewed observations are excluded instead of creating a misleading spread.
 
-Promotion requires sufficient prospective observations and frozen risk checks.
-Replacing an existing champion also requires a significant paired improvement
-on identical prospective windows. Re-reading an unchanged sample does not create
-a new statistical look. Deteriorating models retire and their descendants return
-to experimental validation; rollback keeps an immutable audit.
+Lead/lag uses actual adjacent receipt-second log returns over lags from minus three to plus three seconds, with at least 30 paired observations per lag and no interpolation. Network paths and provider batching can affect the result; it is descriptive correlation, not proof of where a move causally originated. Relative anomalies use prior aligned premiums, median and MAD. Flow and volume migration require complete eligible observation windows and verified quantity/aggressor units. Warm-up and missingness remain visible. See `docs/PRICE_DISCOVERY.md`.
 
-The default research pipeline supplies OHLCV only. Order-flow, liquidity,
-derivative, wallet, social, cross-market and special-event histories remain
-capability requirements, not invented inputs. No fitted ML model or calibrated
-prediction exists. See `docs/STRATEGY_LAB.md` for exact rules and limitations.
+## 4. Opportunity Forensics and Market Opportunity Memory
 
-## 3. Verified results
+The separate sidecar stores observed expansion, failed-breakout, pump-reversal, censored and control outcomes, their overlapping event families and immutable report revisions. It has no arbitrary lifetime opportunity count limit. Page budgets limit each request, while all retained rows remain addressable.
 
-### Software and interface checks
+The catalogue reuses the existing fixed nonoverlapping outcome-label grid. Expansion classes begin at 20%, 50%, 100%, 200% and 500% observed maximum favorable excursion. These are hindsight outcome labels, not claimed executable entries. Missing future intervals remain censored; a censored record can later mature without deleting earlier reports or evidence.
+
+Forensics selects the conservative start of the first threshold-crossing candle. Exact intrabar crossing time is unknown. It reconstructs cumulative 24h/12h/4h/1h/5-minute windows ending strictly before that boundary. Each window lists observations, verified trade volumes, quality faults, source references and missing evidence types. Late receipts and imported historical context remain separate from information actually available before the event.
+
+The engine joins actual persisted alerts and prospectively registered model intents/outcomes. It does not rescore an old strategy against an already known winner. Source receipts are checked against the original decision or outcome clock. Unsupported sources remain unverified recorded context. An absent alert does not prove that an eligible strategy missed the event. Validated miss counts, earlier-detection claims and calibrated probabilities remain unavailable until their required monitoring evidence exists.
+
+Descriptive reconstruction requires the existing real-data structural gate, including at least seven continuous days of valid observed live closed candles, complete validation scanning and no fixture contamination. This gate does not prove predictive validity, complete L2, historical universe membership or freedom from survivorship bias. Imported display candles cannot open it.
+
+Jobs have explicit queue leases, blocked/failed status and audited crash recovery. Dashboard reads never run jobs. After real collection satisfies the gate, the operator can explicitly catalogue and process a bounded batch:
+
+```bash
+python -m apex_intel research-quality --database data/apex.sqlite3
+python -m apex_intel opportunity-catalogue --database data/apex.sqlite3 --horizon 24h --limit 10
+python -m apex_intel opportunity-process --database data/apex.sqlite3 --limit 1
+python -m apex_intel memory --database data/apex.sqlite3 --limit 50
+```
+
+These commands were implemented and tested with isolated fixtures. No real historical strategy search or predictive training was run during development. The default autonomous-research opt-in remains false.
+
+## 5. Storage, history and operating limits
+
+The journal migration adds schema-3 indexes for instrument/receipt queries, snapshot checkpoints and raw epochs. Existing events, account state and research sidecars are retained. The opportunity database joins the shared disk ceiling.
+
+Explicit pruning preserves transitive evidence, daily component IDs, raw book epochs and quality boundaries needed to reproduce invalidation. All report revisions retain their referenced sources. Queued/running forensic work blocks pruning while its full source set is being established. No automatic deletion silently extends collection capacity.
+
+The default shared database ceiling is 2,048 MiB, with a 512 MiB free-disk floor. Deep raw collection may reach that ceiling before the seven-day research gate. Measure actual growth and plan stopped backups/archiving and a deliberate larger budget. Permanent memory is not a promise of unlimited disk.
+
+Delta display seeding now covers 1m, 5m, 15m, 1h, 4h, 1d and 1w independently of Binance. Monthly bars require complete UTC-calendar daily components; partial months stay unavailable. Unknown native candle-volume units disable volume-based indicator outputs while valid price-only context remains usable. Funding/OI historical units are not asserted. All imports preserve actual receipt time and stay out of live paper/research evidence.
+
+Large-book sampling was optimized after an integration diagnostic exposed ingestion lag. Cached sorted decimal indexes, a verified decimal measurement view and one-pass band aggregation preserve the full retained book and checks. On the same synthetic 39,100-level case, profiled sampling was 0.859 seconds before optimization and 0.103 seconds in the final single-run check, with identical measurements. Shared-host load was uncontrolled, so this synthetic observation is not a general speedup or sustained host-throughput guarantee. See `docs/orderbook_performance_validation.json`.
+
+Opening WebSocket handshakes retain ownership during collector cancellation, finish within their existing timeout and close the resulting socket. This addresses the observed proxy-handshake shutdown race without disabling TLS or proxy rules.
+
+## 6. Verification
+
+The complete test log is `docs/test_results.txt`; dashboard results are in `docs/ui_validation.json`. Public adapter and end-to-end diagnostics are in `docs/orderbook_smoke_validation.json`, `docs/multivenue_smoke_validation.json` and `docs/v03_runtime_smoke_validation.json`.
+
+### Final software checks
 
 | Check | Observed result |
 | --- | --- |
-| Original v0.1 baseline before changes | 143 Python tests passed |
-| Final complete Python suite | **313 tests passed**, 6.450 seconds in this environment |
-| Dashboard interaction checks | **19 passed, 0 failed** |
-| Real local HTTP snapshot rendered by dashboard test | Passed |
-| JavaScript syntax / Python compilation | Passed |
-| Whitespace/error diff check | Passed |
-| Configuration/dependency doctor | v0.2.0, localhost, four default markets, no API key or paid service required |
+| Complete Python suite | **536 tests passed**, 7.143 seconds |
+| Dashboard interaction suite | **27 passed, 0 failed** |
+| Actual local HTTP snapshot rendered by DOM test | Passed |
+| Python compilation and JavaScript syntax | Passed |
+| Diff whitespace check and configuration doctor | Passed; v0.3.0, localhost, six-market optional profile |
+| New production dependencies | None |
 
-The Python suite covers actual arithmetic, calendar boundaries, receipt-time
-causality, import isolation, catalogue persistence, rotation races, missing-risk
-semantics, research gates, cost/path accounting, holdout reuse, frozen assumptions,
-statistical-look correction, retention protection and original functionality.
-Artificial fixtures stay in isolated tests and temporary databases.
+### Final public integration run
 
-The DOM checks cover existing controls plus eight-horizon conflicts, evidence
-inspection, radar expiry, scanner pagination, explicit unknown token risk,
-laboratory views and escaped hostile strings. They use jsdom and a dialog shim.
-**No native-browser screenshot, layout inspection or native focus/top-layer
-validation was completed.** The interaction checks do not imply that visual gate.
+The smoke collected for **75.003 seconds**, then exercised the APIs and shut down; total measured runtime was **80.588 seconds**. It used one BTC instrument per configured venue and a temporary journal. The journal was deleted afterward; aggregate diagnostics are retained. No other test suite or benchmark ran concurrently with this final public check.
 
-Detailed evidence: `docs/test_results.txt`, `docs/ui_validation.json`.
+| Venue | Retained bid / ask levels at snapshot | Book state | Validation available |
+| --- | ---: | --- | --- |
+| Binance | 5,009 / 5,004 | Fresh, valid | Provider sequence chain verified |
+| Coinbase | 13,398 / 25,563 | Fresh, valid | Transport continuity only; no exchange book sequence |
+| Delta | 3,007 / 2,073 | Fresh, valid | Native CRC32 and sequence verified |
+| Deribit | 761 / 751 | Fresh, valid | Provider sequence chain verified |
+| Okx | 400 / 400 | Fresh, valid | Provider sequence chain verified |
+| Bybit | No live book | HTTP 403 from this environment | Adapter fixtures passed; live access not established |
 
-### Actual public-service smoke
+Binance's later observed changed levels can extend past its initial 5,000-level snapshot; that does not make unchanged deeper prices known. Coinbase's published full snapshot does not establish exchange-sequenced continuity.
 
-A 75-second live runtime smoke used public endpoints, a temporary local database,
-a single DEX request budget and no automatic rotation or autonomous research.
-
-| Observation | Result |
+| Runtime observation | Result |
 | --- | --- |
-| Runtime health | No fatal pipeline error |
-| Binance | Live, 437 market events at the snapshot |
-| Delta India | Live, 374 market events at the snapshot |
-| Accepted pipeline events | 4,402 |
-| Queue / backpressure at snapshot | 0 queued; 0 backpressure events |
-| Tested API views | All nine returned HTTP 200 |
-| Persistent discovery records | 1,659 total: 1,389 Binance, 250 Delta, 20 DEX pools |
-| BTC/USDT technical context | All eight horizons ready |
-| ETH/USDT technical context | All eight horizons ready |
-| Historical native seed | Completed with no reported error |
-| Delta technical horizons | Unavailable, correctly reflecting absent native candle support |
-| Strategy trials / training | 0 trials; no predictive training |
+| Processed pipeline events at captured snapshot | 10,362 (includes imports and derived records) |
+| Raw L2 deltas / snapshots in journal | 2,929 / 5 |
+| Recorded public trades | 1,110 |
+| Final queue / backpressure | 1 queued; 0 backpressure events |
+| Read-only API requests | All 16 returned HTTP 200 |
+| Attempted forensic HTTP mutation | HTTP 405 |
+| Fresh deep-liquidity views | 5 |
+| Comparable multi-venue groups | BTC/USDT spot; BTC/USD perpetual |
+| Same-quote spot/perpetual basis observations | 2 |
+| Displayed-impact request | covered_by_displayed_depth |
+| Historical heatmap | 24/30 valid sampled frames; startup included; incomplete coverage explicitly retained |
+| Replay event page | 10 original events |
+| Binance / Delta display imports | 1,792 / 1,603; both seeds completed without reported errors |
+| Quality failures | Bybit access failure only; no freshness/reconstruction fault reported on the five accessible feeds |
+| Database-family footprint during check | 45.1 MiB, including SQLite sidecars/WAL as measured |
+| Process CPU / peak RSS | 37.53 CPU seconds; average 0.466 of one core; 124.6 MiB peak RSS |
+| Maximum sampled event-loop scheduling delay | 528.1 ms |
+| Shutdown | Clean; no captured asyncio callback errors |
+| Real strategy trials / predictive training / real orders | 0 / none / none |
 
-The tested views were status, snapshot, technical, indicators, liquidity, scanner,
-discovery, strategies and experiments. The live journal was deleted after the
-check; only aggregate diagnostics remain in the release. These counts describe
-a short connectivity/correctness observation, not sustained uptime, total market
-coverage, accuracy, profitability or future behavior. Evidence is saved in
-`docs/advanced_smoke_validation.json`.
+The default flow-comparison window is 120 seconds. This short smoke left flow agreement and volume-migration eligibility warming up; their calculations are covered by synthetic tests, not claimed as a completed live 120-second study. The heatmap included time before bootstrap and correctly did not label the whole requested interval complete. CPU, memory and disk values describe this single host/run, not a capacity or uptime guarantee.
 
-An additional small indicator transport check fetched sixteen actual closed
-BTCUSDT candles across the eight native intervals with nine public requests and
-zero errors. The forming December monthly candle was excluded. It wrote no
-database and ran no strategy search.
 
-### Independent review corrections
+The initial integration diagnostic is retained as `docs/v03_runtime_smoke_before_fixes.json`. It exposed large-book receiver load, trade-gap reconnect amplification and callback errors during proxy-handshake shutdown. It is explicitly marked as pre-fix evidence, not a passing smoke.
 
-Independent review found and closed concrete issues before release:
+Unit and protocol fixtures cover exact-decimal identity, atomic updates, sequence/checksum/epoch failures, depth coverage, receipt-time causality, source isolation, partial fills, trade-gap recovery, original lifecycle behavior, immutable memory, queue recovery, report evidence retention and budget exhaustion. Artificial data remain in temporary test databases.
 
-- Reconnects now reset retained markets as well as removed ones, preventing stale
-  warmed evidence from surviving a fresh socket sequence tracker.
-- Rotation rechecks paper protection after draining, so a newly created position
-  cannot be dropped by an earlier proposal.
-- Delta-only rotation preserves Binance historical display work.
-- Partial discovery no longer overwrites authoritative scope membership.
-- Contradictory pool identities and fractional transaction counts are rejected
-  or retained as unavailable.
-- Prospective promotion now includes drawdown inside a held position.
-- Prospective sizing, participation and costs use frozen trial assumptions and
-  the same compounded allocation policy.
-- Sequential own/paired prospective reviews spend additional alpha; duplicate
-  reads and callbacks do not duplicate evidence or compound account value.
-- Explicit pruning protects source IDs in the research sidecar under a writer
-  guard and blocks active/unrecovered research runs.
+Dashboard verification uses jsdom, controlled event-stream fixtures, a dialog shim and a real local HTTP snapshot. It checks interaction and escaped structure. No native-browser screenshot, responsive-layout inspection or native focus/top-layer validation was completed. Public smokes establish only the observed short run, not multi-day uptime, universal exchange access or profitability.
 
-## 4. Defaults and operating controls
+## 7. Run and continue research
 
-The default application still monitors BTC/ETH spot on Binance and BTC/ETH
-perpetuals on Delta. Active capacity is eight instruments across enabled venues.
-Advanced intelligence, native display history and public discovery are enabled.
-Automatic subscription rotation and autonomous historical research are disabled.
-
-| Control | Default |
-| --- | --- |
-| Retained technical bars per series | 240 |
-| Discovery cycle pause | 300 seconds |
-| DEX requests per cycle | 6, with thirteen-second minimum pacing |
-| Rotation dwell | 900 seconds, if enabled |
-| Research cycle interval | 900 seconds, if enabled |
-| Trial work per research cycle | 4 |
-| Evaluation bar work budget | 20,000 |
-| Candle-validation work budget | 100,000 |
-| Minimum historical trades per validation segment | 30 |
-| Minimum prospective observations | 100 |
-| Combined database ceiling | 2,048 MiB |
-| Minimum free disk | 512 MiB |
-
-Budgets limit work and active state, not lifetime catalogue/history counts.
-Collection halts visibly at resource limits. The event journal, discovery and
-research databases plus WAL/SHM all count toward the combined ceiling. There is
-no silent deletion. Tick data can fill the default budget before seven days;
-capacity and archival planning remain necessary for a real study.
-
-## 5. Start and inspect the release
-
-From the extracted project directory:
+From the extracted project or the development branch:
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
 python -m apex_intel init-config
+python -m apex_intel doctor --config config.json
 python -m apex_intel serve --config config.json
 ```
 
-Open http://127.0.0.1:8765. On Windows PowerShell, use
-`.venv\Scripts\Activate.ps1` instead of the `source` command. Existing
-configurations do not need to be overwritten; new settings have defaults.
-`init-config` deliberately refuses an existing output file.
+Open http://127.0.0.1:8765. On Windows PowerShell, activate with `.venv/Scripts/Activate.ps1` instead of `source`. Existing users should retain their configuration and back up stopped databases; `init-config` refuses to overwrite a file. New settings have validated defaults. For the optional six-venue profile, use `--config config.multivenue.json` and inspect provider availability and measured CPU/disk growth on the intended host.
 
-Useful commands:
+Offline inspection is available with `serve --config config.json --offline`. It injects no demonstration prices. Historical replay can use retained records without starting collectors. Leaving ChatGPT does not keep the application collecting; it must continue running on the operator's computer.
 
-```bash
-python -m apex_intel doctor --config config.json
-python -m apex_intel scanner --config config.json --venue geckoterminal
-python -m apex_intel market-schedule --config config.json
-python -m apex_intel strategies --config config.json
-python -m apex_intel hypothesize --config config.json --count 4
-python -m apex_intel experiments --config config.json
-python -m apex_intel research-quality --database data/apex.sqlite3
-```
+## 8. Remaining roadmap
 
-`hypothesize` registers definitions only. Do not run `research-cycle` on a real
-history until that real database is available and validated. Its production gate
-and explicit opt-in remain mandatory. Server `--offline` disables all external
-feeds, history/discovery requests, rotation and autonomous research.
+| Phase | Required next evidence/capability |
+| --- | --- |
+| v0.4 | Solana/EVM wallet cohorts, holder changes, deployer/contract history, token authorities and LP-removal monitoring with chain-specific provenance |
+| v0.5 | Reviewed DSR, repeated walk-forward validation, simple fitted baselines, probability calibration and incremental feature evaluation on identical chronological datasets |
+| v0.6 | BTC/ETH options, strike/expiry OI with publication delays, IV/skew and transparent gamma assumptions |
+| v0.7 | Controlled strategy evolution, experiments, prospective champion/challenger evidence and drift management |
+| v0.8 | Validated multi-timeframe, multi-venue and regime-aware predictive integration |
+| v1.0 | Sustained prospective validation, multi-day operational reliability, recovery, auditability, realistic execution and a visually validated dashboard |
 
-No Node, Docker, database service, GPU or model download is required for the app.
-The 19 DOM checks use a development-only jsdom installation. No new runtime
-Python dependency was added. Host electricity, internet, hardware and disk remain
-ordinary user costs; no continuous host was deployed by this task.
+Hawkes arrivals, VPIN-style toxicity, hidden-state learners, causal feature studies, temporal neural models, extreme-value methods, contagion, portfolio correlations and adaptive execution remain future research modules. LightGBM, XGBoost, HMMs, Isolation Forest and neural packages were not installed merely to increase the model count. Meaningful comparison requires identical real chronological datasets, costs, selection accounting and prospective evidence.
 
-## 6. Explicit unfinished scope
-
-This release does not claim exhaustive all-exchange/all-chain coverage, native
-Delta candle history, incremental full-depth order books, historical depth
-heatmaps, verified cancellations/hidden orders, attributed whale wallets,
-contract safety verification or reliable unique-wallet counts.
-
-It does not provide DSR, fitted ML, autonomous ML retraining, calibrated forecasts,
-a production trading edge, real orders, leverage, short-sale/funding simulation,
-queue-position fills or measured intrabar execution. The production cycle uses
-one purged development/validation split plus a holdout. A general existing
-walk-forward utility remains available, but repeated walk-forward training and
-cross-asset/regime challenges are not automatically executed.
-
-Native-browser layout validation, multi-day live reliability, target-host
-throughput, crash-recovery drills and a real historical research study remain
-future work. These omissions are visible in the code, registry, UI and roadmap.
-The free infrastructure and data-integrity boundaries remain intact.
-
-## 7. Primary implementation references
-
-- Binance official public market-data APIs: https://github.com/binance/binance-spot-api-docs
-- Binance public-only endpoints: https://github.com/binance/binance-spot-api-docs/blob/master/faqs/market_data_only.md
-- Delta India official API documentation: https://docs.delta.exchange/
-- GeckoTerminal public API: https://api.geckoterminal.com/docs/index.html
-- GeckoTerminal OpenAPI: https://api.geckoterminal.com/docs/v2/swagger.json
-
-Source, tests, configuration and documentation are included in the release ZIP.
-No API keys, real account credentials, local virtual environment, test-only npm
-installation or retained market database are included.
+The immediate operating step is continuous real collection on the intended host, followed by database validation. ANTITRADE now retains the liquidity and event evidence needed for that work without claiming that unseen history or an untrained model already exists.

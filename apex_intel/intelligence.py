@@ -15,6 +15,22 @@ STATES = ("RADAR", "ACCUMULATION_WATCH", "PRE_BREAKOUT", "BREAKOUT_CONFIRMED",
 MAX_TRADES_PER_INSTRUMENT = 20_000
 
 
+def analysis_book_sequence(payload: dict) -> int | None:
+    """Use local projection order after native continuity has been validated.
+
+    Some exchanges reset their native sequence while preserving the previous
+    link. That native value remains in the event for audit; it is not a suitable
+    monotonic counter for legacy consumers. Unreconstructed snapshots retain
+    their existing native-sequence validation behavior.
+    """
+    if payload.get("reconstruction") is True:
+        sequence = payload.get("analysis_sequence")
+        if isinstance(sequence, bool) or not isinstance(sequence, int) or sequence < 0:
+            raise ValueError("invalid_reconstruction_analysis_sequence")
+        return sequence
+    return payload.get("sequence")
+
+
 def checked_book(payload: dict) -> tuple[list[tuple[float, float]], list[tuple[float, float]]]:
     """A full bounded snapshot is usable only if both sides are valid and uncrossed."""
     if payload.get("synchronized") is not True or payload.get("quantity_verified") is False:
@@ -157,7 +173,7 @@ class IntelligenceEngine:
 
     def _book(self, item: _Instrument, event: MarketEvent) -> list[dict]:
         levels = checked_book(event.payload)
-        sequence = event.payload.get("sequence")
+        sequence = analysis_book_sequence(event.payload)
         if sequence is not None:
             if isinstance(sequence, bool) or not isinstance(sequence, int) or sequence < 0:
                 raise ValueError("invalid_book_sequence")

@@ -12,7 +12,7 @@ import math
 import statistics
 from typing import Any
 
-from .intelligence import MAX_TRADES_PER_INSTRUMENT, checked_book
+from .intelligence import MAX_TRADES_PER_INSTRUMENT, analysis_book_sequence, checked_book
 from .models import MarketEvent, Settings, finite_number
 
 MAX_BOOK_OBSERVATIONS = 2_400
@@ -297,7 +297,7 @@ class LiquidityEngine:
         if not verified_time and not (event.payload.get("timestamp_source") == "receive_only" and
                                        event.event_ts_ms == event.received_ts_ms):
             raise ValueError("unverified_book_timestamp_provenance")
-        sequence = event.payload.get("sequence")
+        sequence = analysis_book_sequence(event.payload)
         if sequence is not None and (isinstance(sequence, bool) or not isinstance(sequence, int) or sequence < 0):
             raise ValueError("invalid_book_sequence")
         previous = item.last_book

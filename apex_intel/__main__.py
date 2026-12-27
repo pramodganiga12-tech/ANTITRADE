@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 from collections import Counter
+from contextlib import ExitStack
 from dataclasses import asdict, replace
 import importlib.metadata
 import json
@@ -14,7 +15,7 @@ import sys
 
 from . import __version__
 from .config import load_settings
-from .models import Settings
+from .models import EVENT_KINDS, Settings, VENUES, now_ms
 
 
 def output(value: object) -> None:
@@ -28,16 +29,27 @@ def existing_database(path: str) -> str:
 
 
 async def feed_check(settings: Settings, seconds: int) -> dict:
-    from .feeds import BinanceCollector, DeltaCollector
+    from .feeds import collector_classes
+    from .orderbook import OrderBookEngine
     stop = asyncio.Event()
-    counts: dict[str, Counter] = {"binance": Counter(), "delta": Counter()}
-    errors: dict[str, list] = {"binance": [], "delta": []}
+    books = OrderBookEngine(settings)
+    counts: dict[str, Counter] = {v: Counter() for v in VENUES}
+    errors: dict[str, list] = {v: [] for v in VENUES}
+    collectors = [(name, cls(settings)) for name, cls in collector_classes().items() if getattr(settings, f"enable_{name}")]
+    instances = dict(collectors)
     async def emit(event):
         counts[event.venue][event.kind] += 1
         if event.kind == "quality" and event.payload.get("severity") != "info":
             errors[event.venue].append(event.payload)
             del errors[event.venue][:-10]
-    collectors = [(name, cls(settings)) for name, cls in (("binance", BinanceCollector), ("delta", DeltaCollector)) if getattr(settings, f"enable_{name}")]
+        for derived in books.on_event(event):
+            counts[event.venue]["reconstructed_book" if derived.kind == "book" else "reconstruction_fault"] += 1
+            if derived.kind == "quality":
+                errors[event.venue].append(derived.payload)
+                del errors[event.venue][:-10]
+                collector = instances.get(event.venue)
+                if collector and hasattr(collector, "request_resync"):
+                    collector.request_resync(event.symbol)
     tasks = [asyncio.create_task(c.run(emit,stop)) for _,c in collectors]
     try:
         await asyncio.sleep(seconds)
@@ -49,15 +61,15 @@ async def feed_check(settings: Settings, seconds: int) -> dict:
     for (name,_), result in zip(collectors,results):
         if isinstance(result,Exception):
             errors[name].append({"reason":type(result).__name__,"message":str(result)[:300]})
-    return {"duration_seconds":seconds,"stored_market_data":False,"venues":{
+    return {"duration_seconds":seconds,"stored_market_data":False,"orderbooks":books.snapshot(now_ms()),"venues":{
         name:{"observed_counts":dict(counts[name]), "errors":errors[name],"collector":c.status,
-              "live_market_frames_observed":sum(counts[name][k] for k in ("trade","book","ticker","candle")) > 0}
+              "live_market_frames_observed":sum(counts[name][k] for k in ("trade","book","ticker","candle","book_snapshot","book_delta")) > 0}
         for name,c in collectors}}
 
 
 async def discover(venue: str) -> dict:
-    from .feeds import discover_binance_symbols, discover_delta_products
-    functions = {"binance":discover_binance_symbols,"delta":discover_delta_products}
+    from .feeds import discovery_functions
+    functions = discovery_functions()
     selected = list(functions) if venue == "all" else [venue]
     results = await asyncio.gather(*(functions[name]() for name in selected),return_exceptions=True)
     return {"scope":"Current listings only; no historical universe reconstruction", "venues":{
@@ -81,7 +93,7 @@ def parser() -> argparse.ArgumentParser:
     check.add_argument("--config",type=Path)
     check.add_argument("--seconds",type=int,choices=range(1,61),metavar="1..60",default=12)
     universe = sub.add_parser("discover",help="Read current exchange instrument listings")
-    universe.add_argument("--venue",choices=["binance","delta","all"],default="all")
+    universe.add_argument("--venue",choices=[*VENUES,"all"],default="all")
     for name, help_text in (("scanner", "Read the persistent CEX/DEX discovery catalogue"),
                             ("scan-markets", "Collect one bounded public discovery cycle"),
                             ("market-schedule", "Preview a fair active-stream allocation")):
@@ -137,10 +149,64 @@ def parser() -> argparse.ArgumentParser:
     replay.add_argument("--database",default="data/apex.sqlite3")
     replay.add_argument("--venue")
     replay.add_argument("--symbol")
-    replay.add_argument("--kind",choices=["trade","book","candle","history_candle","ticker","quality","universe"])
+    replay.add_argument("--kind",choices=sorted(EVENT_KINDS))
     replay.add_argument("--as-of-ms",type=int)
     replay.add_argument("--start-ms",type=int)
     replay.add_argument("--limit",type=int,default=1000)
+    for name in ("liquidity-replay", "liquidity-heatmap"):
+        p = sub.add_parser(name, help="Read recorded L2/trade evidence with an isolated, bounded reconstruction engine")
+        p.add_argument("--config", type=Path)
+        p.add_argument("--database", default=None)
+        p.add_argument("--venue", required=True)
+        p.add_argument("--symbol", required=True)
+        p.add_argument("--start-ms", type=int, required=True, help="Original receipt window start in UTC milliseconds")
+        p.add_argument("--end-ms", type=int, required=True)
+        p.add_argument("--as-of-ms", type=int)
+        p.add_argument("--source", choices=["live", "import", "fixture"], default="live")
+        p.add_argument("--time-budget-seconds", type=float, default=5.0,
+                       help="Cooperative reconstruction deadline (0..3600 seconds, exclusive of zero); dashboard stays at 5")
+        p.add_argument("--work-budget", type=int, default=50_000_000,
+                       help="Positive depth-weighted replay work budget, at most 1e12 units")
+        p.add_argument("--byte-budget", type=int, default=33_554_432,
+                       help="Cumulative raw payload bytes to read; positive and at most 1 GiB")
+        if name == "liquidity-replay":
+            p.add_argument("--limit", type=int, default=100)
+            p.add_argument("--cursor")
+        else:
+            p.add_argument("--columns", type=int, default=60)
+            p.add_argument("--levels", type=int, default=30)
+    for name, help_text in (("memory", "Read permanent opportunity records; does not run research"),
+                           ("memory-queue", "Read explicit forensic work queue"),
+                           ("opportunity-catalogue", "Validate real candle data, label actual outcomes and enqueue bounded forensic work"),
+                           ("opportunity-enqueue", "Queue a previously persisted real outcome label"),
+                           ("opportunity-reconstruct", "Reconstruct an observed outcome and append its forensic evidence"),
+                           ("opportunity-process", "Process a bounded number of queued forensic jobs after validating real data"),
+                           ("opportunity-recover", "Explicitly recover a crashed forensic job with an audit reason")):
+        p = sub.add_parser(name, help=help_text)
+        p.add_argument("--config", type=Path)
+        p.add_argument("--database", default=None)
+        if name in {"memory", "memory-queue", "opportunity-catalogue", "opportunity-process"}:
+            p.add_argument("--limit", type=int, default=1 if name == "opportunity-process" else 50)
+        if name in {"memory", "memory-queue"}:
+            p.add_argument("--offset", type=int, default=0)
+        if name in {"memory", "opportunity-catalogue"}:
+            p.add_argument("--venue")
+            p.add_argument("--symbol")
+        if name == "memory":
+            p.add_argument("--event-family")
+            p.add_argument("--outcome")
+            p.add_argument("--regime")
+            p.add_argument("--id", help="Read one full opportunity report")
+        if name == "memory-queue":
+            p.add_argument("--status", choices=["queued", "running", "completed", "blocked", "failed"])
+        if name == "opportunity-catalogue":
+            p.add_argument("--horizon", choices=["1h", "4h", "24h", "7d"], default="24h")
+        if name in {"opportunity-enqueue", "opportunity-reconstruct", "opportunity-recover"}:
+            p.add_argument("label_id")
+        if name == "opportunity-reconstruct":
+            p.add_argument("--as-of-ms", type=int)
+        if name == "opportunity-recover":
+            p.add_argument("--reason", required=True)
     prune = sub.add_parser("prune",help="Explicitly delete an old raw-event batch while retaining referenced audit evidence; archive first")
     prune.add_argument("--database",default="data/apex.sqlite3")
     prune.add_argument("--before-received-ms",type=int,required=True)
@@ -173,7 +239,7 @@ def main(argv: list[str] | None = None) -> int:
                 except importlib.metadata.PackageNotFoundError: versions[name] = "NOT_INSTALLED"
             output({"version":__version__,"python":platform.python_version(),"dependencies":versions,
                 "mode":settings.mode,"bind":f"{settings.host}:{settings.port}",
-                "configured_markets":len(settings.binance_symbols if settings.enable_binance else [])+len(settings.delta_symbols if settings.enable_delta else []),
+                "configured_markets":sum(len(getattr(settings, v + "_symbols")) for v in VENUES if getattr(settings, "enable_" + v)),
                 "paid_services_required":False,"api_key_required":False,"network_checked":False})
             if "NOT_INSTALLED" in versions.values(): return 1
         elif args.command == "feed-check":
@@ -194,7 +260,7 @@ def main(argv: list[str] | None = None) -> int:
                 if args.command == "scanner":
                     output(catalogue.page(venue=args.venue, query=args.query, limit=args.limit if args.limit is not None else settings.discovery_page_size, offset=args.offset))
                 elif args.command == "market-schedule":
-                    enabled = [v for v in ("binance", "delta") if getattr(settings, "enable_" + v)]
+                    enabled = [v for v in VENUES if getattr(settings, "enable_" + v)]
                     output(catalogue.schedule(settings.max_symbols, {v: getattr(settings, v + "_symbols") for v in enabled}, enabled))
                 else:
                     from .discovery_service import DiscoveryService
@@ -231,6 +297,48 @@ def main(argv: list[str] | None = None) -> int:
                     elif args.command == "rollback": output(lab.rollback(args.version_id, args.reason))
                 finally:
                     experiments.close()
+        elif args.command in {"liquidity-replay", "liquidity-heatmap", "memory", "memory-queue",
+                              "opportunity-catalogue", "opportunity-enqueue", "opportunity-reconstruct",
+                              "opportunity-process", "opportunity-recover"}:
+            from .discovery import sidecar_path
+            from .opportunity_memory import OpportunityMemory
+            from .opportunity_forensics import OpportunityForensics
+            from .replay import MarketReplay
+            from .research import HORIZONS_MS
+            from .storage import EventStore
+            settings = load_settings(args.config)
+            if args.database:
+                settings = replace(settings, database_path=args.database)
+            with EventStore(existing_database(settings.database_path)) as journal:
+                if args.command.startswith("liquidity-"):
+                    reader = MarketReplay(journal, settings, work_budget=args.work_budget,
+                                          time_budget_seconds=args.time_budget_seconds, byte_budget=args.byte_budget)
+                    arguments = dict(venue=args.venue, symbol=args.symbol, start_ms=args.start_ms,
+                                     end_ms=args.end_ms, as_of_ms=args.as_of_ms, source=args.source)
+                    with journal._read_snapshot():
+                        result = reader.timeline(**arguments, limit=args.limit, cursor=args.cursor) if args.command == "liquidity-replay" else reader.heatmap(**arguments, columns=args.columns, levels=args.levels)
+                    output(result)
+                else:
+                    with OpportunityMemory(sidecar_path(settings.database_path, "opportunities")) as memory:
+                        if args.command == "memory":
+                            output(memory.detail(args.id) if args.id else memory.page(limit=args.limit, offset=args.offset,
+                                venue=args.venue, symbol=args.symbol, event_family=args.event_family, outcome=args.outcome, regime=args.regime))
+                        elif args.command == "memory-queue":
+                            output(memory.queue(limit=args.limit, offset=args.offset, status=args.status))
+                        elif args.command == "opportunity-recover":
+                            output(memory.recover_job(args.label_id, reason=args.reason))
+                        else:
+                            from .experiment_store import ExperimentStore
+                            with ExperimentStore(sidecar_path(settings.database_path, "research")) as experiments:
+                                forensic = OpportunityForensics(journal, memory, settings, experiments=experiments)
+                                if args.command == "opportunity-catalogue":
+                                    output(forensic.catalogue(HORIZONS_MS[args.horizon], venue=args.venue, symbol=args.symbol, limit=args.limit))
+                                elif args.command == "opportunity-enqueue":
+                                    output(forensic.enqueue(args.label_id))
+                                elif args.command == "opportunity-reconstruct":
+                                    output(forensic.reconstruct(args.label_id, as_of_ms=args.as_of_ms))
+                                elif args.command == "opportunity-process":
+                                    output(forensic.process_queue(limit=args.limit))
         else:
             from .research import HORIZONS_MS, ResearchLab, import_candles_csv
             from .storage import EventStore
@@ -253,17 +361,22 @@ def main(argv: list[str] | None = None) -> int:
                 elif args.command == "prune":
                     from .discovery import sidecar_path
                     research_path = sidecar_path(args.database, "research")
-                    if Path(research_path).is_file():
-                        from .experiment_store import ExperimentStore
-                        with ExperimentStore(research_path) as experiments:
-                            with experiments.retention_guard() as protected:
-                                removed = store.prune(args.before_received_ms,args.limit,extra_protected_ids=protected)
-                    else:
-                        removed = store.prune(args.before_received_ms,args.limit)
+                    memory_path = sidecar_path(args.database, "opportunities")
+                    with ExitStack() as guards:
+                        protected = set()
+                        if Path(research_path).is_file():
+                            from .experiment_store import ExperimentStore
+                            experiments = guards.enter_context(ExperimentStore(research_path))
+                            protected.update(guards.enter_context(experiments.retention_guard()))
+                        if Path(memory_path).is_file():
+                            from .opportunity_memory import OpportunityMemory
+                            memory = guards.enter_context(OpportunityMemory(memory_path))
+                            protected.update(guards.enter_context(memory.retention_guard()))
+                        removed = store.prune(args.before_received_ms,args.limit,extra_protected_ids=protected)
                     store.checkpoint()
                     output({"removed_raw_events":removed,"automatic_deletion":False,"note":"Referenced evidence retained; archive remaining data before further pruning"})
         return 0
-    except (ValueError,FileNotFoundError,RuntimeError,ImportError) as exc:
+    except (ValueError,FileNotFoundError,RuntimeError,ImportError,KeyError) as exc:
         print(json.dumps({"error":type(exc).__name__,"message":str(exc)}),file=sys.stderr)
         return 2
 

@@ -18,7 +18,10 @@ from .config import validate_settings
 from .discovery import DiscoveryStore, sidecar_path
 from .intelligence import IntelligenceEngine
 from .liquidity import LiquidityEngine
-from .models import MarketEvent, Settings, now_ms
+from .models import MarketEvent, Settings, VENUES, now_ms
+from .orderbook import OrderBookEngine
+from .price_discovery import PriceDiscoveryEngine
+from .microstructure import MicrostructureEngine
 from .paper import PaperEngine
 from .research import ResearchLab
 from .storage import EventStore
@@ -37,14 +40,20 @@ class Runtime:
         self.paper = PaperEngine(settings)
         self.technical = MultiTimeframeEngine(settings)
         self.liquidity = LiquidityEngine(settings)
+        self.orderbooks = OrderBookEngine(settings)
+        self.price_discovery = PriceDiscoveryEngine(settings)
+        self.microstructure = MicrostructureEngine(settings)
+        self.opportunities = None
         self.discovery: DiscoveryStore | None = None
         self.experiments: ExperimentStore | None = None
         self.strategy_lab: StrategyLab | None = None
         self.history_status: dict = {"enabled": settings.enable_history_seed, "status": "not_started", "errors": []}
         self.autonomy_status: dict = {"enabled": settings.enable_autonomous_research, "status": "disabled" if not settings.enable_autonomous_research else "waiting_for_gate", "last_cycle": None}
-        self.active_symbols = {name: list(getattr(settings, name + "_symbols")) if getattr(settings, "enable_" + name) else [] for name in ("binance", "delta")}
+        self.active_symbols = {name: list(getattr(settings, name + "_symbols")) if getattr(settings, "enable_" + name) else [] for name in VENUES}
         self._collectors: dict[str, asyncio.Task] = {}
+        self._collector_instances: dict[str, Any] = {}
         self._history_task: asyncio.Task | None = None
+        self._history_tasks: dict[str, asyncio.Task] = {}
         self._last_rotation_ms = 0
         self._network_started = False
         self.queue: asyncio.Queue[MarketEvent] = asyncio.Queue(settings.queue_capacity)
@@ -59,7 +68,7 @@ class Runtime:
             "last_received_ts_ms": None, "last_event_ts_ms": None,
             "transport_lag_ms": None, "events": 0, "last_error": None,
             "metadata_verified": False, "last_metadata_ts_ms": None}
-            for name in ("binance", "delta")}
+            for name in VENUES}
         self.prices: dict[str, deque] = defaultdict(lambda: deque(maxlen=90))
         self._price_seconds: dict[str, int] = {}
         self.db_stats: dict = {}
@@ -79,6 +88,8 @@ class Runtime:
                 self.paper.load_state(saved)
             self.discovery = DiscoveryStore(sidecar_path(self.settings.database_path, "discovery"))
             self.experiments = ExperimentStore(sidecar_path(self.settings.database_path, "research"))
+            from .opportunity_memory import OpportunityMemory
+            self.opportunities = OpportunityMemory(sidecar_path(self.settings.database_path, "opportunities"))
             self.strategy_lab = StrategyLab(self.store, self.experiments, self.settings)
             self.db_stats = self.store.stats()
             self.research_report = ResearchLab(self.store, max_candles=self.settings.research_validation_bar_budget).quality_report()
@@ -87,8 +98,8 @@ class Runtime:
             self.tasks.append(asyncio.create_task(self._publish(), name="dashboard-publisher"))
             if collectors and not self.fatal_error:
                 self._network_started = True
-                from .feeds import BinanceCollector, DeltaCollector
-                for name, cls in (("binance", BinanceCollector), ("delta", DeltaCollector)):
+                from .feeds import collector_classes
+                for name, cls in collector_classes().items():
                     if getattr(self.settings, f"enable_{name}"):
                         task = asyncio.create_task(self._run_collector(name, cls), name=f"{name}-collector")
                         self.tasks.append(task)
@@ -111,8 +122,9 @@ class Runtime:
 
     async def _run_collector(self, name: str, cls: type) -> None:
         try:
-            await cls(replace(self.settings, binance_symbols=self.active_symbols["binance"],
-                              delta_symbols=self.active_symbols["delta"])).run(self.emit, self.stop)
+            collector = cls(replace(self.settings, **{v + "_symbols": list(self.active_symbols.get(v, [])) for v in VENUES}))
+            self._collector_instances[name] = collector
+            await collector.run(self.emit, self.stop)
             if not self.stop.is_set():
                 raise RuntimeError("Collector stopped unexpectedly")
         except asyncio.CancelledError:
@@ -121,54 +133,78 @@ class Runtime:
             message = f"{type(exc).__name__}: {str(exc)[:200]}"
             log.error("%s collector failed: %s", name, message)
             await self.emit(self.quality_event(name, "collector_failure", message))
+        finally:
+            self._collector_instances.pop(name, None)
 
-    def _start_history(self) -> None:
-        if not (self.settings.enable_history_seed and self.settings.enable_advanced_intelligence and self.settings.enable_binance):
+    def _start_history(self, venues: list[str] | None = None) -> None:
+        if not (self.settings.enable_history_seed and self.settings.enable_advanced_intelligence and
+                (self.settings.enable_binance or self.settings.enable_delta)):
             self.history_status["status"] = "disabled"
             return
-        self._history_task = asyncio.create_task(self._seed_history(), name="historical-display-seed")
-        self.tasks.append(self._history_task)
+        self.history_status.setdefault("reports", {})
+        for venue in venues or ["binance", "delta"]:
+            if venue not in {"binance", "delta"} or not getattr(self.settings, "enable_" + venue):
+                continue
+            previous = self._history_tasks.get(venue) or (self._history_task if venue == "binance" else None)
+            if previous and not previous.done():
+                continue
+            task = asyncio.create_task(self._seed_history(venue), name=f"{venue}-historical-display-seed")
+            self._history_tasks[venue] = task
+            if venue == "binance":
+                self._history_task = task
+            self.tasks.append(task)
 
-    async def _seed_history(self) -> None:
+    async def _seed_history(self, venue: str) -> None:
         from .feeds.history import seed_binance_timeframes
+        from .feeds.delta_history import seed_delta_timeframes
         from .feeds.common import pause
-        self.history_status.update(status="loading", started_ts_ms=now_ms(), errors=[])
+        from .timeframes import TIMEFRAMES
+        seeder = {"binance": seed_binance_timeframes, "delta": seed_delta_timeframes}[venue]
+        self.history_status.update(status="loading", started_ts_ms=now_ms())
+        self.history_status.setdefault("reports", {})[venue] = {"status": "loading"}
+        last_missing_retry_ms = now_ms()
+
+        def report_status(report: dict) -> None:
+            self.history_status["reports"][venue] = report
+            statuses = [r["status"] for r in self.history_status["reports"].values()]
+            status = "loading" if "loading" in statuses else "partial" if any(s in {"error", "partial"} for s in statuses) else "ready"
+            self.history_status.update(status=status, completed_ts_ms=now_ms())
         try:
-            report = await seed_binance_timeframes(replace(self.settings, binance_symbols=list(self.active_symbols["binance"])), self.emit, self.stop)
+            report = await seeder(replace(self.settings,
+                **{venue + "_symbols": list(self.active_symbols.get(venue, []))}), self.emit, self.stop)
             # Wait until the consumer has applied both display bars and diagnostics.
             await self.queue.join()
-            self.history_status.update(status=report["status"], report=report, completed_ts_ms=now_ms())
+            report_status(report)
             while not self.stop.is_set():
                 await pause(60, self.stop)
                 timestamp = now_ms()
                 snapshots = {(row["venue"], row["symbol"]): row for row in self.technical.snapshot(timestamp)}
-                for native in list(self.active_symbols["binance"]):
-                    canonical = self.discovery.canonical_for("binance", native) if self.discovery else None
-                    frames = snapshots.get(("binance", canonical), {}).get("timeframes", {})
+                for native in list(self.active_symbols.get(venue, [])):
+                    canonical = self.discovery.canonical_for(venue, native) if self.discovery else None
+                    frames = snapshots.get((venue, canonical), {}).get("timeframes", {})
                     stale = [name for name, frame in frames.items() if frame.get("quality", {}).get("stale")]
-                    missing = [name for name, frame in frames.items() if not frame.get("bar")]
-                    # Failed/missing histories retry at most once per ten minutes.
-                    if timestamp - self.history_status.get("last_missing_retry_ms", 0) >= 600_000:
+                    missing = [name for name in TIMEFRAMES if not frames.get(name, {}).get("bar")]
+                    if timestamp - last_missing_retry_ms >= 600_000:
                         stale = list(dict.fromkeys(stale + missing))
                     if not stale:
                         continue
                     self.history_status["status"] = "refreshing"
-                    refresh = await seed_binance_timeframes(replace(self.settings, binance_symbols=[native]),
-                        self.emit, self.stop, intervals=stale,
-                        bars_per_interval=self.settings.indicator_bars if missing else 2)
+                    budget = self.settings.indicator_bars if missing or (venue == "delta" and "1M" in stale) else 2
+                    refresh = await seeder(replace(self.settings, **{venue + "_symbols": [native]}),
+                        self.emit, self.stop, intervals=stale, bars_per_interval=budget)
                     await self.queue.join()
-                    self.history_status.update(status=refresh["status"], last_refresh=refresh, completed_ts_ms=now_ms())
-                if timestamp - self.history_status.get("last_missing_retry_ms", 0) >= 600_000:
-                    self.history_status["last_missing_retry_ms"] = timestamp
+                    report_status(refresh)
+                if timestamp - last_missing_retry_ms >= 600_000:
+                    last_missing_retry_ms = timestamp
         except asyncio.CancelledError:
             raise
         except Exception as exc:
-            self.history_status.update(status="error", error=f"{type(exc).__name__}: {str(exc)[:200]}")
+            report_status({"status": "error", "error": f"{type(exc).__name__}: {str(exc)[:200]}"})
 
     def rotation_proposal(self) -> dict:
         if not self.discovery:
             return {"status": "not_started", "symbols": self.active_symbols}
-        enabled = [name for name in ("binance", "delta") if getattr(self.settings, "enable_" + name)]
+        enabled = [name for name in VENUES if getattr(self.settings, "enable_" + name)]
         pins = {name: list(getattr(self.settings, name + "_symbols")) for name in enabled}
         protected = [*self.paper.positions.values(), *self.paper.pending.values()]
         for position in protected:
@@ -200,9 +236,11 @@ class Runtime:
         proposed = {name: proposal["symbols"].get(name, []) for name in self.active_symbols}
         changed = [name for name in proposed if set(proposed[name]) != set(self.active_symbols[name])]
         if changed:
-            if "binance" in changed and self._history_task and not self._history_task.done():
-                self._history_task.cancel()
-                await asyncio.gather(self._history_task, return_exceptions=True)
+            for venue in set(changed) & {"binance", "delta"}:
+                history = self._history_tasks.get(venue) or (self._history_task if venue == "binance" else None)
+                if history and not history.done():
+                    history.cancel()
+                    await asyncio.gather(history, return_exceptions=True)
             for name in changed:
                 if task := self._collectors.get(name):
                     task.cancel()
@@ -231,18 +269,21 @@ class Runtime:
                         self.intelligence.forget(name, symbol)
                         self.liquidity.forget(name, symbol)
                         self.technical.forget(name, symbol)
+                        self.orderbooks.forget(name, symbol)
+                        self.price_discovery.forget(name, symbol)
+                        self.microstructure.forget(name, symbol)
                         key = name + "|" + symbol
                         self.prices.pop(key, None); self._price_seconds.pop(key, None)
             self.active_symbols = proposed
-            from .feeds import BinanceCollector, DeltaCollector
+            from .feeds import collector_classes
             for name in changed:
-                cls = BinanceCollector if name == "binance" else DeltaCollector
+                cls = collector_classes()[name]
                 task = asyncio.create_task(self._run_collector(name, cls), name=f"{name}-collector")
                 self._collectors[name] = task
                 self.tasks.append(task)
             self.tasks[:] = [task for task in self.tasks if not task.done()]
-            if "binance" in changed:
-                self._start_history()
+            if set(changed) & {"binance", "delta"}:
+                self._start_history([v for v in changed if v in {"binance", "delta"}])
         self._last_rotation_ms = stamp
         self.discovery.mark_served(proposed, stamp)
         self.discovery.save_state("rotation", {**proposal, "applied_ts_ms": stamp,
@@ -312,6 +353,32 @@ class Runtime:
             raise RuntimeError("Runtime has not started")
         if self.fatal_error:
             return False
+        if event.source == "live" and event.kind in {"book_snapshot", "book_delta"}:
+            incoming_epoch = event.payload.get("epoch_id")
+            previous = next((row for row in self.orderbooks.snapshot(event.received_ts_ms)
+                             if row["venue"] == event.venue and row["symbol"] == event.symbol), None)
+            if (previous and isinstance(incoming_epoch, str) and incoming_epoch
+                    and previous["epoch_id"] != incoming_epoch):
+                # A retransmitted older epoch must not reset a newer book.
+                # The indexed identity check is only needed at epoch changes;
+                # append still validates any conflicting duplicate payload.
+                if self.store._conn.execute("SELECT 1 FROM events WHERE event_id=?", (event.event_id,)).fetchone():
+                    self.store.append(event)
+                    self.duplicates += 1
+                    return False
+                evidence = list(dict.fromkeys(identity for identity in
+                    (previous.get("snapshot_event_id"), previous.get("current_event_id"), event.event_id) if identity))
+                boundary = MarketEvent(event.event_id + ":epoch_reset", event.venue, event.symbol, "quality",
+                    event.event_ts_ms, event.received_ts_ms,
+                    {"code": "BOOK_EPOCH_RESET", "reason": "BOOK_EPOCH_RESET", "severity": "warning",
+                     "channel": "book", "message": "Fresh book epoch resets legacy evidence and paper sequence state",
+                     "previous_epoch_id": previous["epoch_id"], "new_epoch_id": incoming_epoch,
+                     "source_event_ids": evidence, "resync_required": False,
+                     "timestamp_source": "triggering raw packet receipt"})
+                # This derived boundary shares the packet's actual receipt and
+                # is journaled before it, preserving replay tie order. A fresh
+                # provider snapshot is already arriving; no reconnect is needed.
+                self.process(boundary, processing_ts_ms=processing_ts_ms)
         if not self.store.append(event):
             self.duplicates += 1
             return False
@@ -332,11 +399,14 @@ class Runtime:
             return True
         if event.kind == "universe" and self.discovery:
             self.discovery.on_event(event)
+            active = set(self.active_symbols.get(event.venue, []))
+            self.price_discovery.set_markets(event.venue, [row for row in event.payload.get("markets", [])
+                                                         if row.get("native_symbol") in active])
         current = now_ms() if processing_ts_ms is None else processing_ts_ms
         if isinstance(current, bool) or not isinstance(current, int) or current <= 0:
             raise ValueError("Processing clock must be positive integer UTC milliseconds")
         state = self.feed_status.get(event.venue)
-        market_event = event.kind in {"trade", "book", "ticker", "candle"}
+        market_event = event.kind in {"trade", "book", "book_snapshot", "book_delta", "ticker", "candle"}
         verified = event.payload.get("exchange_timestamp_available", event.payload.get("event_time_verified", True))
         failure = None
         if market_event:
@@ -359,7 +429,7 @@ class Runtime:
             elif event.kind == "universe":
                 state["metadata_verified"] = True
                 state["last_metadata_ts_ms"] = event.received_ts_ms
-            elif market_event:
+            elif market_event and event.payload.get("reconstruction") is not True:
                 state.update(status="live", last_received_ts_ms=event.received_ts_ms,
                     last_event_ts_ms=event.event_ts_ms, events=state["events"] + 1, last_error=None)
                 state["transport_lag_ms"] = event.received_ts_ms - event.event_ts_ms if verified else None
@@ -370,6 +440,21 @@ class Runtime:
             self.store.append(analyzed)
             if state is not None:
                 state.update(status="error", last_error=failure[1] + "; signals suppressed")
+        if analyzed.kind in {"book_snapshot", "book_delta"}:
+            # Raw events were committed above. A derived view is committed as a
+            # separate traceable event before any existing engine can use it.
+            for derived in self.orderbooks.on_event(analyzed):
+                self.process(derived, processing_ts_ms=current)
+            return True
+        if analyzed.kind == "quality":
+            self.orderbooks.on_event(analyzed)
+            code = analyzed.payload.get("code", analyzed.payload.get("reason"))
+            if (analyzed.payload.get("severity") != "info"
+                    and analyzed.payload.get("resync_required") is not False
+                    and code not in {"DISCONNECTED", "collector_failure"}):
+                collector = self._collector_instances.get(analyzed.venue)
+                if collector and hasattr(collector, "request_resync"):
+                    collector.request_resync(analyzed.symbol)
         signals = self.intelligence.on_event(analyzed)
         for signal in signals:
             self.paper.on_signal(signal, analyzed)
@@ -378,6 +463,8 @@ class Runtime:
             # Liquidity hypotheses share the journal, never the legacy paper
             # entry callback. Evidence overlays do not become trade commands.
             signals.extend(self.liquidity.on_event(analyzed))
+            self.price_discovery.on_event(analyzed)
+            self.microstructure.on_event(analyzed, self.orderbooks.measurement_depth)
         if analyzed.kind == "candle" and self.strategy_lab:
             self.strategy_lab.on_event(analyzed)
         fills = self.paper.on_event(analyzed)
@@ -413,7 +500,7 @@ class Runtime:
         if self.settings.database_path == ":memory:":
             return
         path = Path(self.settings.database_path).resolve()
-        paths = [path, Path(sidecar_path(str(path), "discovery")), Path(sidecar_path(str(path), "research"))]
+        paths = [path, *(Path(sidecar_path(str(path), name)) for name in ("discovery", "research", "opportunities"))]
         sizes = [p.stat().st_size for base in paths for p in (base, Path(str(base) + "-wal"), Path(str(base) + "-shm")) if p.exists()]
         free = shutil.disk_usage(path.parent).free
         self.resource_status = {"database_bytes": sum(sizes), "disk_free_bytes": free,
@@ -440,7 +527,7 @@ class Runtime:
         for item in candidates:
             item["price_history"] = list(self.prices.get(item["venue"] + "|" + item["symbol"], ()))
         paper = self.paper.snapshot()
-        return {"app": "Apex Free Intelligence", "version": "0.2.0", "mode": "shadow",
+        return {"app": "ANTITRADE — Apex Free Intelligence", "version": "0.3.0", "mode": "shadow",
             "server_ts_ms": timestamp, "started_ts_ms": self.started_ms,
             "status": "halted" if self.fatal_error else ("offline" if not any(s["enabled"] for s in feeds) else "running"),
             "fatal_error": self.fatal_error, "feeds": feeds, "candidates": candidates,
@@ -449,6 +536,10 @@ class Runtime:
             "database": self.db_stats, "research": self.research_report,
             "technical": self.technical.snapshot(timestamp) if self.settings.enable_advanced_intelligence else [],
             "liquidity": self.liquidity.snapshot(timestamp) if self.settings.enable_advanced_intelligence else [],
+            "orderbooks": self.orderbooks.snapshot(timestamp),
+            "microstructure": self.microstructure.snapshot(timestamp) if self.settings.enable_advanced_intelligence else [],
+            "price_discovery": self.price_discovery.snapshot(timestamp) if self.settings.enable_advanced_intelligence else {},
+            "opportunity_memory": self.opportunities.summary() if self.opportunities else {},
             "history": self.history_status,
             "technical_status": self.technical.status(),
             "discovery": self.discovery.summary() if self.discovery else {"total": 0, "venues": []},
@@ -461,6 +552,7 @@ class Runtime:
             "coverage": {"monitored_limit": self.settings.max_symbols,
                 "binance_symbols": self.active_symbols["binance"],
                 "delta_symbols": self.active_symbols["delta"],
+                "active_symbols": self.active_symbols,
                 "auto_rotation": self.settings.auto_rotate_symbols,
                 "probabilities_calibrated": False,
                 "historical_search_enabled": self.settings.enable_autonomous_research and self.research_report.get("event_reconstruction_allowed", False)}}
@@ -510,6 +602,9 @@ class Runtime:
         if consumers:
             await asyncio.gather(*consumers, return_exceptions=True)
         self.tasks.clear()
+        if self.opportunities:
+            self.opportunities.close()
+            self.opportunities = None
         if self.experiments:
             self.experiments.close()
             self.experiments = None

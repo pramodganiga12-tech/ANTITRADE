@@ -6,7 +6,7 @@ import hashlib
 import math
 from typing import Any
 
-from .intelligence import checked_book
+from .intelligence import analysis_book_sequence, checked_book
 from .models import MarketEvent, Settings, finite_number, now_ms
 
 
@@ -115,7 +115,7 @@ class PaperEngine:
             if timestamp < self.last_book_received.get(key, 0) or event.event_ts_ms < self.last_book_event.get(key, 0):
                 raise ValueError("book_timestamp_regression")
             bids, asks = checked_book(event.payload)
-            sequence = event.payload.get("sequence")
+            sequence = analysis_book_sequence(event.payload)
             unchanged_snapshot = False
             if sequence is not None:
                 if isinstance(sequence, bool) or not isinstance(sequence, int) or sequence < 0:

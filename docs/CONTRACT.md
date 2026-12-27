@@ -1,5 +1,11 @@
 # Shared implementation contract
 
+This is the preserved v0.1 compatibility contract. For the current incremental
+event path, six venues, permanent memory and schema 3, see
+[V03_CONTRACT.md](V03_CONTRACT.md). Existing `book` observations may now be derived
+projections with compact raw-event lineage; raw deltas are never passed directly
+to the legacy engines.
+
 This is the first working baseline for the supplied ANTITRADE repository.
 The remote was inspected and cloned; it had no commits or tracked source.
 No earlier local lifecycle was inspected or replaced. New code must not claim parity.

@@ -227,6 +227,7 @@ function render(snapshot) {
   renderLiquidity(snapshot.liquidity || []);
   renderDiscoveryStatus(snapshot.discovery || {});
   renderLabStatus(snapshot.strategy_lab || {}, snapshot.autonomy || {});
+  if (typeof renderResearchDesk === "function") renderResearchDesk(snapshot);
   if (!paused && Date.now() - scannerFetchedAt > 30000) void loadScanner();
   if (!paused && Date.now() - labFetchedAt > 30000) void loadLab();
 }

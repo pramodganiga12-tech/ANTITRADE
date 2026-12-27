@@ -16,7 +16,7 @@ from typing import Any, Iterable, Iterator
 from .models import MarketEvent, now_ms
 
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 
 def _json(value: Any) -> str:
@@ -96,6 +96,25 @@ class EventStore:
             """)
         if version < 2:
             self._migrate_counters()
+        if version < 3:
+            self._conn.executescript("""
+                BEGIN IMMEDIATE;
+                CREATE INDEX IF NOT EXISTS event_instrument_receipt
+                    ON events(venue,symbol,source,received_ts_ms,id);
+                CREATE INDEX IF NOT EXISTS event_book_epoch
+                    ON events(venue,symbol,source,json_extract(payload,'$.epoch_id'),received_ts_ms,id)
+                    WHERE kind IN ('book_snapshot','book_delta','book');
+                CREATE INDEX IF NOT EXISTS event_book_snapshot_receipt
+                    ON events(venue,symbol,source,received_ts_ms,id)
+                    WHERE kind='book_snapshot';
+                CREATE INDEX IF NOT EXISTS event_raw_book_epoch
+                    ON events(venue,symbol,source,json_extract(payload,'$.epoch_id'),received_ts_ms,id)
+                    WHERE kind IN ('book_snapshot','book_delta');
+                CREATE INDEX IF NOT EXISTS signal_instrument_time
+                    ON signals(venue,symbol,created_ts_ms,id);
+                PRAGMA user_version=3;
+                COMMIT;
+            """)
 
     def _migrate_counters(self) -> None:
         """Backfill version-1 counts once, then maintain them transactionally.
@@ -421,33 +440,77 @@ class EventStore:
         No VACUUM is run; free pages can be reused. The deletion count is bounded;
         scanning retained evidence can take longer on a large audit history.
         """
-        if before_received_ts_ms <= 0 or not 1 <= limit <= 100_000:
+        if type(before_received_ts_ms) is not int or before_received_ts_ms <= 0 or type(limit) is not int or not 1 <= limit <= 100_000:
             raise ValueError("Invalid retention cutoff or batch size")
         if isinstance(extra_protected_ids, (str, bytes)):
             raise ValueError("Extra audit protection must be a collection of event IDs")
         protected: set[str] = set(extra_protected_ids)
         if any(not isinstance(identity, str) or not identity for identity in protected):
             raise ValueError("Protected event IDs must be nonempty strings")
-        for table in ("signals", "paper_trades", "research_events"):
-            for row in self._conn.execute(f"SELECT payload FROM {table}"):
-                record = json.loads(row[0])
-                ids = record.get("evidence_event_ids", [])
-                if isinstance(ids, list):
-                    protected.update(str(value) for value in ids)
-                if record.get("anchor_event_id"):
-                    protected.add(str(record["anchor_event_id"]))
-        cursor = self._conn.execute(
-            "SELECT id,event_id FROM events WHERE received_ts_ms<? ORDER BY received_ts_ms,id",
-            (before_received_ts_ms,),
-        )
-        removable = []
-        for row in cursor:
-            if row[1] not in protected:
-                removable.append((row[0],))
-                if len(removable) == limit:
-                    break
-        cursor.close()
         with self.transaction():
+            # Hold the event writer lock while reading output references, so a
+            # concurrently committed alert cannot lose its supporting event.
+            for table in ("signals", "paper_trades", "research_events"):
+                for row in self._conn.execute(f"SELECT payload FROM {table}"):
+                    record = json.loads(row[0])
+                    ids = record.get("evidence_event_ids", [])
+                    if isinstance(ids, list):
+                        protected.update(str(value) for value in ids)
+                    if record.get("anchor_event_id"):
+                        protected.add(str(record["anchor_event_id"]))
+            self._conn.execute("CREATE TEMP TABLE IF NOT EXISTS prune_protected(event_id TEXT PRIMARY KEY)")
+            self._conn.execute("CREATE TEMP TABLE IF NOT EXISTS prune_epochs(venue TEXT,symbol TEXT,source TEXT,epoch_id TEXT,PRIMARY KEY(venue,symbol,source,epoch_id))")
+            self._conn.execute("CREATE TEMP TABLE IF NOT EXISTS prune_epoch_starts(venue TEXT,symbol TEXT,source TEXT,epoch_id TEXT,first_received_ms INTEGER,PRIMARY KEY(venue,symbol,source,epoch_id))")
+            self._conn.execute("DELETE FROM prune_protected")
+            self._conn.execute("DELETE FROM prune_epochs")
+            self._conn.execute("DELETE FROM prune_epoch_starts")
+            self._conn.executemany("INSERT OR IGNORE INTO prune_protected VALUES(?)", ((p,) for p in protected))
+            # Reach a fixed point across derived provenance, surviving book
+            # epochs and their quality boundaries. Deleting a disconnect while
+            # retaining the surrounding book chain would invent continuity on
+            # replay. Later quality records also matter: they can invalidate a
+            # protected final book even when no later delta was received.
+            while True:
+                added = self._conn.execute("""INSERT OR IGNORE INTO prune_protected
+                    SELECT j.value FROM events e JOIN prune_protected p ON p.event_id=e.event_id,
+                        json_each(e.payload,'$.source_event_ids') j WHERE j.type='text'""").rowcount
+                added += self._conn.execute("""INSERT OR IGNORE INTO prune_protected
+                    SELECT j.value FROM events e JOIN prune_protected p ON p.event_id=e.event_id,
+                        json_each(e.payload,'$.component_event_ids') j WHERE j.type='text'""").rowcount
+                added += self._conn.execute("""INSERT OR IGNORE INTO prune_protected
+                    SELECT json_extract(e.payload,'$.rejected_event_id') FROM events e
+                    JOIN prune_protected p ON p.event_id=e.event_id
+                    WHERE json_type(e.payload,'$.rejected_event_id')='text'""").rowcount
+                # Include Binance deltas received before its asynchronous
+                # bootstrap snapshot, and unlisted intermediate delta IDs.
+                added += self._conn.execute("""INSERT OR IGNORE INTO prune_epochs
+                    SELECT e.venue,e.symbol,e.source,json_extract(e.payload,'$.epoch_id') FROM events e
+                    LEFT JOIN prune_protected p ON p.event_id=e.event_id
+                    WHERE e.kind IN ('book_snapshot','book_delta','book')
+                      AND json_type(e.payload,'$.epoch_id')='text'
+                      AND (e.received_ts_ms>=? OR p.event_id IS NOT NULL)""", (before_received_ts_ms,)).rowcount
+                self._conn.execute("""INSERT OR REPLACE INTO prune_epoch_starts
+                    SELECT b.venue,b.symbol,b.source,b.epoch_id,MIN(e.received_ts_ms)
+                    FROM prune_epochs b JOIN events e
+                      ON e.venue=b.venue AND e.symbol=b.symbol AND e.source=b.source
+                      AND e.kind IN ('book_snapshot','book_delta','book')
+                      AND json_extract(e.payload,'$.epoch_id')=b.epoch_id
+                    GROUP BY b.venue,b.symbol,b.source,b.epoch_id""")
+                added += self._conn.execute("""INSERT OR IGNORE INTO prune_protected
+                    SELECT q.event_id FROM events q JOIN prune_epoch_starts b
+                      ON q.venue=b.venue AND q.source=b.source
+                      AND (q.symbol=b.symbol OR q.symbol='*')
+                      AND q.received_ts_ms>=b.first_received_ms
+                    WHERE q.kind='quality'""").rowcount
+                if not added:
+                    break
+            removable = self._conn.execute("""SELECT e.id FROM events e
+                LEFT JOIN prune_protected p ON p.event_id=e.event_id
+                LEFT JOIN prune_epochs b ON e.kind IN ('book_snapshot','book_delta','book')
+                  AND b.venue=e.venue AND b.symbol=e.symbol AND b.source=e.source
+                  AND b.epoch_id=json_extract(e.payload,'$.epoch_id')
+                WHERE e.received_ts_ms<? AND p.event_id IS NULL AND b.epoch_id IS NULL
+                ORDER BY e.received_ts_ms,e.id LIMIT ?""", (before_received_ts_ms, limit)).fetchall()
             self._conn.executemany("DELETE FROM events WHERE id=?", removable)
         return len(removable)
 

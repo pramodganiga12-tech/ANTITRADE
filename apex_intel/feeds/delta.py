@@ -3,12 +3,15 @@ from __future__ import annotations
 
 import asyncio
 from collections import OrderedDict
+from contextlib import suppress
 import json
 import time
+from uuid import uuid4
 
 import httpx
 
 from ..models import MarketEvent, Settings, finite_number, now_ms
+from ..orderbook import decimal_value
 from .common import (Emit, PublicHTTP, StreamingCollector, fingerprint, integer,
                      microseconds_to_ms, nonnegative, quality, validate_levels)
 
@@ -36,15 +39,17 @@ def normalize_product(product: dict) -> dict:
         reasons.append("Contract value is not denominated in its underlying asset")
     try:
         multiplier = finite_number(product.get("contract_value"), positive=True)
+        exact_multiplier = str(decimal_value(str(product.get("contract_value")), positive=True))
     except (ValueError, TypeError):
         multiplier = None
+        exact_multiplier = None
         reasons.append("Invalid contract value")
     return {"venue": "delta", "native_symbol": native, "symbol": f"{base}/{quote}:PERP",
             "base_asset": base, "quote_asset": quote, "market_type": "perpetual",
             "status": product.get("state"), "trading_status": product.get("trading_status"),
             "eligible": not reasons, "ineligibility_reasons": reasons,
             "quantity_unit": "base", "quantity_verified": not reasons,
-            "contract_value": multiplier, "contract_unit_currency": unit,
+            "contract_value": multiplier, "contract_value_decimal": exact_multiplier, "contract_unit_currency": unit,
             "product_id": product.get("id"), "point_in_time_universe": False}
 
 
@@ -91,6 +96,13 @@ class DeltaCollector(StreamingCollector):
         self._seen_trades: OrderedDict[str, None] = OrderedDict()
         self._blocked: set[str] = set()
         self._system_blocked = False
+        self.incremental = getattr(settings, "enable_incremental_books", True)
+        self._epoch_id = uuid4().hex
+        self._book_epochs: dict[str, str] = {}
+        self._last_l2_sequence: dict[str, int] = {}
+        self._socket = None
+        self._close_task: asyncio.Task | None = None
+        self._resync_requested = False
 
     async def prepare(self, emit: Emit, stop: asyncio.Event) -> None:
         if not self.native_symbols:
@@ -117,13 +129,55 @@ class DeltaCollector(StreamingCollector):
         return WS_ORIGIN
 
     async def subscribe(self, websocket) -> None:
+        await self._cancel_close()
+        self._socket = websocket
+        self._epoch_id = uuid4().hex
+        self._book_epochs.clear()
+        self._last_l2_sequence.clear()
+        self._last_book.clear()
+        self._resync_requested = False
+        book_channel = "ob_updates" if self.incremental else "ob_l2"
         channels = [{"name": channel, "symbols": self.native_symbols}
-                    for channel in ("trades", "ob_l2", "ticker", "funding_rate")]
+                    for channel in ("trades", book_channel, "ticker", "funding_rate")]
         channels.extend([{"name": "system_status"}, {"name": "product_updates"}])
         await websocket.send(json.dumps({"type": "subscribe", "payload": {"channels": channels}}))
 
+    async def _cancel_close(self) -> None:
+        if self._close_task is not None:
+            self._close_task.cancel()
+            with suppress(asyncio.CancelledError, Exception):
+                await self._close_task
+            self._close_task = None
+
+    async def run(self, emit: Emit, stop: asyncio.Event) -> None:
+        try:
+            await super().run(emit, stop)
+        finally:
+            await self._cancel_close()
+            self._socket = None
+
+    def request_resync(self, symbol: str = "*") -> None:
+        self._resync_requested = True
+        if self._socket is not None:
+            try:
+                loop = asyncio.get_running_loop()
+            except RuntimeError:
+                return
+            if self._close_task is None or self._close_task.done():
+                self._close_task = loop.create_task(self._socket.close(code=1012, reason="Public book resynchronization"))
+
     def parse_message(self, message: dict, received_ts_ms: int) -> list[MarketEvent]:
+        if self._resync_requested:
+            raise ConnectionError("Delta book resynchronization requested")
         kind = message.get("type")
+        if kind == "ob_updates" and message.get("action") == "error" and self.incremental:
+            native = message.get("symbol", message.get("sy"))
+            symbol = self.symbols.get(native, {}).get("symbol", "*")
+            diagnostic = quality(self.venue, "BOOK_SNAPSHOT_ERROR", str(message.get("msg", "Snapshot failed")),
+                                 symbol=symbol, timestamp=received_ts_ms)
+            diagnostic.payload.update({"channel": "book", "resync_required": True, "raw": message})
+            self.request_resync(symbol)
+            return [diagnostic]
         if kind == "error" or message.get("success") is False or message.get("error"):
             raise ValueError(f"Delta stream error: {str(message)[:250]}")
         if kind == "system_status":
@@ -181,7 +235,41 @@ class DeltaCollector(StreamingCollector):
                 return [quality(self.venue, "UNKNOWN_TRADE_SIDE", "Unknown buyer role; directional flow excluded",
                                 symbol=symbol, timestamp=received_ts_ms), event]
             return [event]
-        if kind == "ob_l2":
+        if kind == "ob_updates" and self.incremental:
+            action = message.get("action")
+            if action not in {"snapshot", "update"}:
+                raise ValueError("Unknown Delta incremental book action")
+            sequence = integer(message["seq"])
+            previous = self._last_l2_sequence.get(native)
+            events = []
+            if action == "snapshot":
+                # An unsolicited fresh snapshot is a new per-instrument epoch.
+                self._book_epochs[native] = uuid4().hex if previous is not None else self._epoch_id
+            elif previous is None or sequence != previous + 1:
+                diagnostic = quality(self.venue, "BOOK_SEQUENCE_GAP", "Delta incremental sequence must increase by one",
+                                     symbol=symbol, timestamp=received_ts_ms)
+                diagnostic.payload.update({"channel": "book", "resync_required": True,
+                                           "epoch_id": self._book_epochs.get(native, self._epoch_id)})
+                events.append(diagnostic)
+                self.request_resync(symbol)
+            epoch = self._book_epochs.get(native, self._epoch_id)
+            stamp = microseconds_to_ms(message["ts"])
+            payload = {"bids": message["b"], "asks": message["a"], "sequence": sequence,
+                       "action": action, "sequence_policy": "next", "epoch_id": epoch,
+                       "snapshot_depth_limit": None, "snapshot_complete": True, "depth_scope": "full_snapshot",
+                       "quantity_multiplier": metadata.get("contract_value_decimal") or str(multiplier),
+                       "quantity_conversion": "base", "quantity_verified": True, "native_symbol": native,
+                       "base_asset": metadata.get("base_asset"), "quote_asset": metadata.get("quote_asset"),
+                       "market_type": "perpetual", "contract_value": multiplier,
+                       "checksum": message.get("cs"), "checksum_scheme": "delta_crc32", "checksum_available": True,
+                       "event_time_verified": True, "timestamp_source": "exchange_publish",
+                       "exchange_timestamp_available": True, "raw": message}
+            self._last_l2_sequence[native] = sequence
+            events.append(MarketEvent(f"delta:{action}:{native}:{epoch}:{sequence}", self.venue, symbol,
+                                      "book_snapshot" if action == "snapshot" else "book_delta",
+                                      stamp, received_ts_ms, payload))
+            return events
+        if kind == "ob_l2" and not self.incremental:
             publish_us = integer(message["ts"], minimum=1)
             previous = self._last_book.get(native)
             if previous is not None and publish_us < previous:

@@ -90,10 +90,42 @@
       "status": "PASS"
     },
     {
+      "name": "Reconstructed books expose depth boundaries and never claim cancelled volume",
+      "status": "PASS"
+    },
+    {
+      "name": "Heatmap displays only observed levels and marks unknown frames",
+      "status": "PASS"
+    },
+    {
+      "name": "Receipt-ordered event replay is inspectable without a write request",
+      "status": "PASS"
+    },
+    {
+      "name": "Cross-venue evidence keeps quote identity and causal uncertainty visible",
+      "status": "PASS"
+    },
+    {
+      "name": "Displayed impact distinguishes partial depth from a full fill",
+      "status": "PASS"
+    },
+    {
+      "name": "Opportunity memory paginates and exposes precursor evidence without labelling unknown misses",
+      "status": "PASS"
+    },
+    {
+      "name": "Offline saved symbols support historical replay without a live book",
+      "status": "PASS"
+    },
+    {
+      "name": "Research views escape hostile instrument and memory text",
+      "status": "PASS"
+    },
+    {
       "name": "No uncaught DOM runtime errors",
       "status": "PASS"
     }
   ],
-  "passed": 19,
+  "passed": 27,
   "failed": 0
 }

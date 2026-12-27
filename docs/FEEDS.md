@@ -1,4 +1,4 @@
-# Public market feeds
+# Public market feeds — v0.3
 
 Verified against the official documentation on 27 December 2026. A short live
 public-stream check also received real Binance and Delta frames; its exact
@@ -9,10 +9,16 @@ are separately identified from that live connectivity check.
 
 | Venue | Public transport | Data | Explicit limits |
 | --- | --- | --- | --- |
-| Binance Spot | `wss://data-stream.binance.vision/stream` | Aggregate trades, top 20 bid/ask snapshots, closed one-minute candles | No full-depth reconstruction or cancellation inference; partial-book messages have no exchange timestamp |
-| Binance Spot | `https://data-api.binance.vision` | Active spot instrument metadata; bounded, explicit historical candle import | Current universe only; historical delistings cannot be reconstructed from current metadata |
-| Delta India | `wss://public-socket.india.delta.exchange` | `trades`, `ob_l2`, `ticker`, `funding_rate`, product/system status | Top 15 book snapshots; verified vanilla base-denominated perpetuals only; no full-book sequence reconstruction |
-| Delta India | `https://api.india.delta.exchange/v2/products` | Paginated contract metadata | Reject missing, inactive, inverse, quanto or ambiguous contract units |
+| Binance Spot | `wss://data-stream.binance.vision/stream` | Aggregate trades, incremental depth diffs, closed one-minute candles | Bounded REST bootstrap; no inference of untouched deeper levels or exact cancellations |
+| Binance Spot | `https://data-api.binance.vision` | Active metadata, `/api/v3/depth` bootstrap and historical candles | Current listings do not establish a historical universe; actual fetch receipts retained |
+| Delta India | `wss://public-socket.india.delta.exchange` | `trades`, `ob_updates`, `ticker`, `funding_rate`, product/system status | Published full L2 snapshot/deltas, exact-next sequence and CRC32; verified vanilla perpetual units |
+| Delta India | `https://api.india.delta.exchange` | `/v2/products` and `/v2/history/candles` | Unknown history-volume/OI/funding units remain unverified; display imports cannot unlock research |
+
+Optional OKX, Bybit, Coinbase Exchange and Deribit adapters are described in
+[MULTIVENUE.md](MULTIVENUE.md), including their current official references.
+[ORDERBOOK.md](ORDERBOOK.md) defines reconstruction, provider coverage, native
+decimal checksums, connection epochs and resynchronization. All six venues share
+the global active subscription budget; optional venues are disabled by default.
 
 Collectors have no API-key configuration, signed requests, balances or order
 endpoints. The HTTP adapter allows only public GET routes. It does not follow
@@ -44,6 +50,17 @@ sets `source="import"`, and does not assert historical system availability.
 Importing candles does not execute a historical strategy search.
 
 ## Units, time and evidence
+
+The current default core path journals raw snapshots/deltas and then a compact
+verified projection. Exchange event times remain distinct from receipt times.
+Binance REST snapshots have receive-only availability, while diff frames carry
+exchange timestamps. `synchronized` refers to the stated published scope;
+`continuity_verified`, `gap_detection`, `full_depth_known` and known price bounds
+express separate facts. A snapshot alone never proves historical continuity.
+
+The details below for `top_20_snapshot`/`ob_l2` describe the retained legacy mode
+selected with `enable_incremental_books=false`. Its limitations are not promoted
+into stronger evidence by v0.3.
 
 Binance's buyer-maker flag and Delta's buyer role determine the aggressor side.
 A maker buyer implies an aggressive seller. Unknown Delta roles remain
@@ -92,12 +109,18 @@ Errors never substitute fixtures or invented prices. Exchange and product
 maintenance notifications suppress affected Delta data until an operational
 notification is received.
 
-Book storage is bounded to 20 levels per side for Binance and 15 for Delta;
-Delta's in-memory trade-fingerprint window is bounded to 20,000 entries. The
-underlying SQLite retention policy is configured by the application. Current
-book snapshots cannot reconstruct historical liquidity or establish spoofing.
+Compatibility projections retain up to 20 levels per side, or 15 for Delta. The
+deep engine has an explicit 10,000-level default local cap; the optional multi-venue
+profile raises it to 50,000 for Coinbase. Exceeding a cap invalidates reconstruction
+instead of silently trimming the book. The raw journal retains received depth
+events for replay. Delta's in-memory trade fingerprints remain bounded to 20,000.
+No current snapshot recovers historical liquidity before collection or proves spoofing.
 
-## Connectivity verification in the build environment
+## Historical v0.1 connectivity evidence
+
+This section describes the earlier bounded-snapshot baseline. Current v0.3
+evidence is in `orderbook_smoke_validation.json`, `multivenue_smoke_validation.json`
+and `v03_runtime_smoke_validation.json`; earlier results are not reused as new tests.
 
 The initial check exposed a missing optional SOCKS transport. After installing
 `socksio` through the normal package setup, public REST and WebSocket requests

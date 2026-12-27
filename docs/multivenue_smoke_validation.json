@@ -1,0 +1,559 @@
+{
+  "observed_date_utc": "2026-12-27",
+  "scope": "Bounded public protocol and display-history observations only. No strategy search, model fit, historical performance test, account access or trading order was run.",
+  "metadata_observations": [
+    {
+      "venue": "okx",
+      "rows": 1260,
+      "configured_btc_verified": true
+    },
+    {
+      "venue": "coinbase",
+      "rows": 852,
+      "configured_btc_verified": true
+    },
+    {
+      "venue": "deribit",
+      "rows": 238,
+      "configured_btc_verified": true
+    },
+    {
+      "venue": "bybit",
+      "status": "unavailable",
+      "reason": "Public REST returned403 Forbidden in this environment; no bypass attempted"
+    }
+  ],
+  "measurements": {
+    "initial_stream_and_history": {
+      "observed_at_utc": "2026-12-27T04:00:47.007041+00:00",
+      "results": [
+        {
+          "venue": "okx",
+          "mode": "public_live_protocol_smoke",
+          "started_at_utc": "2026-12-27T03:59:49.407455+00:00",
+          "status": "unavailable",
+          "error": "ValueError",
+          "detail": "OKX public subscription error: {'event': 'notice', 'msg': 'WebSocket port 8443 will be retired soon. Please migrate to port 443.', 'code': '64010', 'connId': 'dd27f402'}",
+          "counts": {
+            "universe": 1
+          },
+          "issues": []
+        },
+        {
+          "venue": "coinbase",
+          "mode": "public_live_protocol_smoke",
+          "started_at_utc": "2026-12-27T03:59:49.503006+00:00",
+          "status": "observed",
+          "counts": {
+            "universe": 1,
+            "book_snapshot": 1,
+            "reconstructed_quality": 1,
+            "book_delta": 126,
+            "trade": 75
+          },
+          "issues": [
+            {
+              "code": "BOOK_RESOURCE_LIMIT",
+              "reason": "BOOK_RESOURCE_LIMIT",
+              "severity": "error",
+              "channel": "book",
+              "detail": "Level array is missing or exceeds the configured cap",
+              "message": "Level array is missing or exceeds the configured cap",
+              "resync_required": true,
+              "source_event_ids": [
+                "coinbase:book_snapshot:BTC-USD:e7e2e23650754059955f9cf90ff39a0b:0:31fff118b033fdb61ca973d654a37a16"
+              ],
+              "epoch_id": "e7e2e23650754059955f9cf90ff39a0b"
+            }
+          ],
+          "book_state": [
+            {
+              "venue": "coinbase",
+              "symbol": "BTC/USD",
+              "source": "live",
+              "epoch_id": "e7e2e23650754059955f9cf90ff39a0b",
+              "status": "resync_required",
+              "synchronized": false,
+              "valid": false,
+              "fresh": null,
+              "sequence": null,
+              "sequence_policy": null,
+              "sequence_contiguous": false,
+              "continuity_verified": false,
+              "gap_detection": "transport_only",
+              "snapshot_event_id": null,
+              "current_event_id": null,
+              "last_delta_event_id": null,
+              "snapshot_sequence": null,
+              "snapshot_received_ts_ms": null,
+              "last_received_ts_ms": null,
+              "last_event_ts_ms": null,
+              "bid_levels": 0,
+              "ask_levels": 0,
+              "initial_bid_levels": 0,
+              "initial_ask_levels": 0,
+              "max_levels_per_side": 10000,
+              "buffered_deltas": 0,
+              "updates_applied": 0,
+              "snapshot_depth_limit": null,
+              "full_depth_known": false,
+              "known_bid_price_floor": null,
+              "known_ask_price_ceiling": null,
+              "depth_coverage": "initial_snapshot_range_plus_changed_levels; unchanged deeper levels may be unknown",
+              "quantity_unit": "base",
+              "quantity_verified": false,
+              "quantity_multiplier": "1",
+              "quantity_conversion": "base",
+              "checksum_verified": null,
+              "checksum_scheme": null,
+              "last_error": "BOOK_RESOURCE_LIMIT",
+              "resync_required": true
+            }
+          ]
+        },
+        {
+          "venue": "deribit",
+          "mode": "public_live_protocol_smoke",
+          "started_at_utc": "2026-12-27T03:59:49.510450+00:00",
+          "status": "observed",
+          "counts": {
+            "universe": 1,
+            "book_snapshot": 1,
+            "reconstructed_book": 25,
+            "book_delta": 24,
+            "trade": 79
+          },
+          "issues": [],
+          "book_state": [
+            {
+              "venue": "deribit",
+              "symbol": "BTC/USD:PERP",
+              "source": "live",
+              "epoch_id": "f342fe4b76a24a87a03439a771dd83bd",
+              "status": "synchronized",
+              "synchronized": true,
+              "valid": true,
+              "fresh": true,
+              "sequence": 189008881650,
+              "sequence_policy": "previous",
+              "sequence_contiguous": false,
+              "continuity_verified": true,
+              "gap_detection": "exchange_sequence",
+              "snapshot_event_id": "deribit:book_snapshot:BTC-PERPETUAL:f342fe4b76a24a87a03439a771dd83bd:189008871770:292e5cd70a320b7387a713925ad81ceb",
+              "current_event_id": "deribit:book_delta:BTC-PERPETUAL:f342fe4b76a24a87a03439a771dd83bd:189008881650:deb8d26e11d0efaeb46fb45046cfd4be",
+              "last_delta_event_id": "deribit:book_delta:BTC-PERPETUAL:f342fe4b76a24a87a03439a771dd83bd:189008881650:deb8d26e11d0efaeb46fb45046cfd4be",
+              "snapshot_sequence": 189008871770,
+              "snapshot_received_ts_ms": 1798343997423,
+              "last_received_ts_ms": 1798344005163,
+              "last_event_ts_ms": 1798344005036,
+              "bid_levels": 755,
+              "ask_levels": 770,
+              "initial_bid_levels": 756,
+              "initial_ask_levels": 764,
+              "max_levels_per_side": 10000,
+              "buffered_deltas": 0,
+              "updates_applied": 24,
+              "snapshot_depth_limit": null,
+              "full_depth_known": true,
+              "known_bid_price_floor": null,
+              "known_ask_price_ceiling": null,
+              "depth_coverage": "exchange_full_snapshot_plus_updates",
+              "quantity_unit": "base",
+              "quantity_verified": true,
+              "quantity_multiplier": "1",
+              "quantity_conversion": "quote_to_base_at_level_price",
+              "checksum_verified": null,
+              "checksum_scheme": null,
+              "last_error": null,
+              "resync_required": false,
+              "base_asset": "BTC",
+              "quote_asset": "USD",
+              "market_type": "perpetual",
+              "native_symbol": "BTC-PERPETUAL",
+              "depth_scope": "full_snapshot",
+              "checksum_available": false
+            }
+          ]
+        },
+        {
+          "venue": "delta",
+          "mode": "public_closed_history_smoke",
+          "native": {
+            "status": "complete",
+            "events": 14,
+            "requests": 10,
+            "intervals": [
+              {
+                "native_symbol": "BTCUSD",
+                "symbol": "BTC/USD:PERP",
+                "interval": "1m",
+                "bars": 2,
+                "requested_bars": 2,
+                "status": "seeded",
+                "native": true
+              },
+              {
+                "native_symbol": "BTCUSD",
+                "symbol": "BTC/USD:PERP",
+                "interval": "5m",
+                "bars": 2,
+                "requested_bars": 2,
+                "status": "seeded",
+                "native": true
+              },
+              {
+                "native_symbol": "BTCUSD",
+                "symbol": "BTC/USD:PERP",
+                "interval": "15m",
+                "bars": 2,
+                "requested_bars": 2,
+                "status": "seeded",
+                "native": true
+              },
+              {
+                "native_symbol": "BTCUSD",
+                "symbol": "BTC/USD:PERP",
+                "interval": "1h",
+                "bars": 2,
+                "requested_bars": 2,
+                "status": "seeded",
+                "native": true
+              },
+              {
+                "native_symbol": "BTCUSD",
+                "symbol": "BTC/USD:PERP",
+                "interval": "4h",
+                "bars": 2,
+                "requested_bars": 2,
+                "status": "seeded",
+                "native": true
+              },
+              {
+                "native_symbol": "BTCUSD",
+                "symbol": "BTC/USD:PERP",
+                "interval": "1d",
+                "bars": 2,
+                "requested_bars": 2,
+                "status": "seeded",
+                "native": true
+              },
+              {
+                "native_symbol": "BTCUSD",
+                "symbol": "BTC/USD:PERP",
+                "interval": "1w",
+                "bars": 2,
+                "requested_bars": 2,
+                "status": "seeded",
+                "native": true
+              }
+            ],
+            "errors": [],
+            "volume_unit": "provider_native_unverified",
+            "context_history": {
+              "funding": {
+                "status": "unavailable",
+                "reason": "Historical funding units are not verified by the public schema"
+              },
+              "open_interest": {
+                "status": "unavailable",
+                "reason": "Historical OI units are not verified by the public schema"
+              }
+            }
+          },
+          "monthly": {
+            "status": "complete",
+            "events": 1,
+            "requests": 4,
+            "intervals": [
+              {
+                "native_symbol": "BTCUSD",
+                "symbol": "BTC/USD:PERP",
+                "interval": "1M",
+                "bars": 1,
+                "requested_bars": 65,
+                "status": "seeded",
+                "native": false,
+                "daily_component_budget": 65,
+                "incomplete_months": [
+                  {
+                    "open_ts_ms": 1790812800000,
+                    "expected_days": 31,
+                    "available_days": 9,
+                    "status": "incomplete",
+                    "missing_days": 22
+                  },
+                  {
+                    "open_ts_ms": 1796083200000,
+                    "expected_days": 31,
+                    "available_days": 26,
+                    "status": "incomplete",
+                    "missing_days": 5
+                  }
+                ],
+                "note": "Only complete calendar months within the retained daily budget are available"
+              }
+            ],
+            "errors": [],
+            "volume_unit": "provider_native_unverified",
+            "context_history": {
+              "funding": {
+                "status": "unavailable",
+                "reason": "Historical funding units are not verified by the public schema"
+              },
+              "open_interest": {
+                "status": "unavailable",
+                "reason": "Historical OI units are not verified by the public schema"
+              }
+            }
+          },
+          "provenance": {
+            "event_kinds": {
+              "history_candle": 15
+            },
+            "sources": {
+              "import": 15
+            },
+            "live_gate_eligible": 0
+          },
+          "strategies_executed": 0
+        }
+      ]
+    },
+    "remediation_streams": {
+      "observed_at_utc": "2026-12-27T04:01:24.729721+00:00",
+      "results": [
+        {
+          "venue": "okx",
+          "mode": "public_live_protocol_smoke",
+          "started_at_utc": "2026-12-27T04:01:09.524115+00:00",
+          "configured_level_cap": 50000,
+          "status": "observed",
+          "counts": {
+            "universe": 1,
+            "book_snapshot": 1,
+            "reconstructed_book": 54,
+            "book_delta": 53,
+            "trade": 4
+          },
+          "snapshot_sizes": [
+            {
+              "bids": 400,
+              "asks": 400
+            }
+          ],
+          "issues": [],
+          "book_state": [
+            {
+              "venue": "okx",
+              "symbol": "BTC/USDT",
+              "source": "live",
+              "epoch_id": "ac58655912f54c6cb06b2aeb3295531c",
+              "status": "synchronized",
+              "synchronized": true,
+              "valid": true,
+              "fresh": true,
+              "sequence": 88313589128,
+              "sequence_policy": "previous",
+              "sequence_contiguous": false,
+              "continuity_verified": true,
+              "gap_detection": "exchange_sequence",
+              "snapshot_event_id": "okx:book_snapshot:BTC-USDT:ac58655912f54c6cb06b2aeb3295531c:88313586679:929fbb82fc99c407e103a7f09797295f",
+              "current_event_id": "okx:book_delta:BTC-USDT:ac58655912f54c6cb06b2aeb3295531c:88313589128:c88126c31b9b5bab5452d6c092013c85",
+              "last_delta_event_id": "okx:book_delta:BTC-USDT:ac58655912f54c6cb06b2aeb3295531c:88313589128:c88126c31b9b5bab5452d6c092013c85",
+              "snapshot_sequence": 88313586679,
+              "snapshot_received_ts_ms": 1798344076578,
+              "last_received_ts_ms": 1798344082377,
+              "last_event_ts_ms": 1798344082309,
+              "bid_levels": 400,
+              "ask_levels": 400,
+              "initial_bid_levels": 400,
+              "initial_ask_levels": 400,
+              "max_levels_per_side": 50000,
+              "buffered_deltas": 0,
+              "updates_applied": 53,
+              "snapshot_depth_limit": 400,
+              "full_depth_known": false,
+              "known_bid_price_floor": "49116.1",
+              "known_ask_price_ceiling": "49455",
+              "depth_coverage": "initial_snapshot_range_plus_changed_levels; unchanged deeper levels may be unknown",
+              "quantity_unit": "base",
+              "quantity_verified": true,
+              "quantity_multiplier": "1",
+              "quantity_conversion": "base",
+              "checksum_verified": null,
+              "checksum_scheme": null,
+              "last_error": null,
+              "resync_required": false,
+              "base_asset": "BTC",
+              "quote_asset": "USDT",
+              "market_type": "spot",
+              "native_symbol": "BTC-USDT",
+              "depth_scope": "bounded_snapshot",
+              "checksum_available": false
+            }
+          ]
+        },
+        {
+          "venue": "coinbase",
+          "mode": "public_live_protocol_smoke",
+          "started_at_utc": "2026-12-27T04:01:09.613658+00:00",
+          "configured_level_cap": 50000,
+          "status": "observed",
+          "counts": {
+            "universe": 1,
+            "book_snapshot": 1,
+            "reconstructed_book": 92,
+            "book_delta": 91,
+            "trade": 24
+          },
+          "snapshot_sizes": [
+            {
+              "bids": 13456,
+              "asks": 25588
+            }
+          ],
+          "issues": [],
+          "book_state": [
+            {
+              "venue": "coinbase",
+              "symbol": "BTC/USD",
+              "source": "live",
+              "epoch_id": "7765cf4044b74382860df303fb763f04",
+              "status": "synchronized",
+              "synchronized": true,
+              "valid": true,
+              "fresh": true,
+              "sequence": null,
+              "sequence_policy": "transport",
+              "sequence_contiguous": false,
+              "continuity_verified": false,
+              "gap_detection": "transport_only",
+              "snapshot_event_id": "coinbase:book_snapshot:BTC-USD:7765cf4044b74382860df303fb763f04:0:980b24cb679f7e1e2b4b6884fb0917a5",
+              "current_event_id": "coinbase:book_delta:BTC-USD:7765cf4044b74382860df303fb763f04:91:7a4b42b179b338acd044fa2ad1548d18",
+              "last_delta_event_id": "coinbase:book_delta:BTC-USD:7765cf4044b74382860df303fb763f04:91:7a4b42b179b338acd044fa2ad1548d18",
+              "snapshot_sequence": null,
+              "snapshot_received_ts_ms": 1798344077110,
+              "last_received_ts_ms": 1798344082704,
+              "last_event_ts_ms": 1798344082655,
+              "bid_levels": 13460,
+              "ask_levels": 25588,
+              "initial_bid_levels": 13456,
+              "initial_ask_levels": 25588,
+              "max_levels_per_side": 50000,
+              "buffered_deltas": 0,
+              "updates_applied": 91,
+              "snapshot_depth_limit": null,
+              "full_depth_known": true,
+              "known_bid_price_floor": null,
+              "known_ask_price_ceiling": null,
+              "depth_coverage": "exchange_full_snapshot_plus_updates",
+              "quantity_unit": "base",
+              "quantity_verified": true,
+              "quantity_multiplier": "1",
+              "quantity_conversion": "base",
+              "checksum_verified": null,
+              "checksum_scheme": null,
+              "last_error": null,
+              "resync_required": false,
+              "base_asset": "BTC",
+              "quote_asset": "USD",
+              "market_type": "spot",
+              "native_symbol": "BTC-USD",
+              "depth_scope": "full_snapshot",
+              "checksum_available": false
+            }
+          ]
+        }
+      ]
+    },
+    "isolated_coinbase_capacity": {
+      "observed_at_utc": "2026-12-27T04:01:52.456188+00:00",
+      "venue": "coinbase",
+      "instrument": "BTC-USD",
+      "configured_level_cap": 50000,
+      "measurement": "single public stream parse and OrderBookEngine reconstruction; no storage, UI, or six-venue runtime load",
+      "wall_seconds": 8.009516868999981,
+      "cpu_seconds": 3.119139991,
+      "cpu_core_fraction": 0.38942923050356676,
+      "max_rss_kib": 61400,
+      "counts": {
+        "book_snapshot": 1,
+        "reconstructed_book": 122,
+        "book_delta": 121,
+        "trade": 83
+      },
+      "snapshot_sizes": [
+        {
+          "bids": 13470,
+          "asks": 25576
+        }
+      ],
+      "snapshot_parse_and_reconstruct_ms": [
+        517.8236900001139
+      ],
+      "delta_parse_and_reconstruct_ms": {
+        "count": 121,
+        "p50": 13.397321999946143,
+        "p95": 50.13593600006061,
+        "max": 95.83453599998393
+      },
+      "exchange_timestamp_to_receive_ms": {
+        "count": 121,
+        "p50": 65,
+        "p95": 553,
+        "max": 845
+      },
+      "quality_codes": [],
+      "final_book_state": [
+        {
+          "venue": "coinbase",
+          "symbol": "BTC/USD",
+          "source": "live",
+          "epoch_id": "4cfd572e215c4170ace14074682ebaf0",
+          "status": "synchronized",
+          "synchronized": true,
+          "valid": true,
+          "fresh": true,
+          "sequence": null,
+          "sequence_policy": "transport",
+          "sequence_contiguous": false,
+          "continuity_verified": false,
+          "gap_detection": "transport_only",
+          "snapshot_event_id": "coinbase:book_snapshot:BTC-USD:4cfd572e215c4170ace14074682ebaf0:0:5e4ef6778710dfe39e52dab0ec75993d",
+          "current_event_id": "coinbase:book_delta:BTC-USD:4cfd572e215c4170ace14074682ebaf0:121:47127940cd2b73a15064b23e182223a6",
+          "last_delta_event_id": "coinbase:book_delta:BTC-USD:4cfd572e215c4170ace14074682ebaf0:121:47127940cd2b73a15064b23e182223a6",
+          "snapshot_sequence": null,
+          "snapshot_received_ts_ms": 1798344103748,
+          "last_received_ts_ms": 1798344111285,
+          "last_event_ts_ms": 1798344111234,
+          "bid_levels": 13421,
+          "ask_levels": 25577,
+          "initial_bid_levels": 13470,
+          "initial_ask_levels": 25576,
+          "max_levels_per_side": 50000,
+          "buffered_deltas": 0,
+          "updates_applied": 121,
+          "snapshot_depth_limit": null,
+          "full_depth_known": true,
+          "known_bid_price_floor": null,
+          "known_ask_price_ceiling": null,
+          "depth_coverage": "exchange_full_snapshot_plus_updates",
+          "quantity_unit": "base",
+          "quantity_verified": true,
+          "quantity_multiplier": "1",
+          "quantity_conversion": "base",
+          "checksum_verified": null,
+          "checksum_scheme": null,
+          "last_error": null,
+          "resync_required": false,
+          "base_asset": "BTC",
+          "quote_asset": "USD",
+          "market_type": "spot",
+          "native_symbol": "BTC-USD",
+          "depth_scope": "full_snapshot",
+          "checksum_available": false
+        }
+      ]
+    }
+  }
+}

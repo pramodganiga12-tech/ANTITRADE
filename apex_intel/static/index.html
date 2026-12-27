@@ -8,6 +8,7 @@
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/app.js" defer></script>
+  <script src="/static/research.js" defer></script>
 </head>
 <body>
   <a href="#main" class="skip-link">Skip to intelligence dashboard</a>
@@ -19,6 +20,9 @@
       <a class="nav-link" href="#watchlist"><span class="nav-icon">⌕</span>Market watch</a>
       <a class="nav-link" href="#scanner"><span class="nav-icon">◎</span>Market scanner</a>
       <a class="nav-link" href="#timeframes"><span class="nav-icon">⌁</span>Timeframe desk</a>
+      <a class="nav-link" href="#reconstruction"><span class="nav-icon">▥</span>Liquidity reconstruction</a>
+      <a class="nav-link" href="#price-discovery"><span class="nav-icon">⇄</span>Price discovery</a>
+      <a class="nav-link" href="#opportunity-memory"><span class="nav-icon">◷</span>Opportunity memory</a>
       <a class="nav-link" href="#liquidity"><span class="nav-icon">≋</span>Liquidity radar</a>
       <a class="nav-link" href="#strategy-lab"><span class="nav-icon">◇</span>Strategy laboratory</a>
       <a class="nav-link" href="#journal"><span class="nav-icon">≡</span>Evidence journal</a>
@@ -26,7 +30,7 @@
       <a class="nav-link" href="#research"><span class="nav-icon">◇</span>Research lab</a>
     </nav>
     <div class="sidebar-note"><span class="small-dot mint"></span>PUBLIC DATA. LOCAL COMPUTE.<p>Evidence first.<br>Every transition traceable.</p></div>
-    <div class="sidebar-bottom"><div class="version">Apex Free Intelligence <span>v0.2</span></div><a href="/openapi.json" target="_blank" rel="noopener">Read-only API <span>↗</span></a><div class="software-cost">Software & API subscriptions <strong>₹0</strong></div></div>
+    <div class="sidebar-bottom"><div class="version">ANTITRADE Research <span>v0.3</span></div><a href="/openapi.json" target="_blank" rel="noopener">Read-only API <span>↗</span></a><div class="software-cost">Software & API subscriptions <strong>₹0</strong></div></div>
   </aside>
 
   <main id="main">
@@ -71,6 +75,48 @@
         <div class="table-scroll"><table class="timeframe-table"><thead><tr><th>Instrument</th><th>1 minute</th><th>5 minutes</th><th>15 minutes</th><th>1 hour</th><th>4 hours</th><th>Daily</th><th>Weekly</th><th>Monthly</th><th>Alignment</th></tr></thead><tbody id="timeframe-rows"></tbody></table></div>
         <div class="compact-empty" id="timeframe-empty"><h3>Waiting for closed candles</h3><p>Each horizon needs its own complete warm-up. Conflicting timeframes stay visible.</p></div>
         <div class="panel-footer"><span>UTC calendar boundaries · no incomplete candles</span><a href="/api/technical" target="_blank" rel="noopener">Technical evidence ↗</a></div>
+      </section>
+
+      <section class="panel feature-panel" id="reconstruction">
+        <div class="panel-heading"><div><div class="eyebrow">HISTORICAL LIQUIDITY · ORIGINAL RECEIPTS</div><h2>Liquidity reconstruction</h2><p>Incremental books, recorded gaps and displayed execution costs</p></div><span class="pill neutral" id="book-count">0 BOOKS</span></div>
+        <div id="book-status" class="book-grid"></div>
+        <div class="compact-empty" id="book-empty"><h3>No reconstructed book yet</h3><p>A verified snapshot and valid updates are required. Depth is limited to each public feed's published coverage.</p></div>
+        <div class="research-controls">
+          <label>Instrument<select id="depth-market" aria-label="Liquidity instrument"><option value="">Waiting for recorded books</option></select></label>
+          <label>Saved venue<select id="recorded-venue"><option value="binance">Binance</option><option value="delta">Delta</option><option value="okx">OKX</option><option value="bybit">Bybit</option><option value="coinbase">Coinbase</option><option value="deribit">Deribit</option></select></label>
+          <label>Saved symbol (optional)<input id="recorded-symbol" maxlength="80" placeholder="e.g. BTC/USDT" aria-label="Canonical symbol from an existing journal; overrides live instrument selection"></label>
+          <label>Recorded window<select id="replay-window"><option value="5">Last 5 minutes</option><option value="15">Last 15 minutes</option><option value="60">Last hour</option></select></label>
+          <label>Window ends at <span class="muted">(local)</span><input id="replay-end" type="datetime-local" step="1" aria-label="Historical window end; empty means now"></label>
+          <button id="heatmap-load" class="secondary-button">Reconstruct heatmap</button>
+          <button id="timeline-load" class="secondary-button">Read event replay</button>
+        </div>
+        <div class="heatmap-legend"><span class="positive">● Bid depth</span><span class="negative">● Ask depth</span><span>Brightness: displayed quote size</span><span>Hatched columns: unknown / stale</span></div>
+        <div id="heatmap-status" class="context-strip" role="status">Select an instrument and reconstruct its recorded window. No historical liquidity is inferred from candles.</div>
+        <div id="heatmap-chart" class="heatmap-chart"><div class="compact-empty"><h3>The record starts when collection starts.</h3><p>Missing observations remain visible as missing evidence.</p></div></div>
+        <div class="replay-scrubber"><button id="replay-back" class="secondary-button" disabled aria-label="Previous recorded frame">←</button><label class="sr-only" for="replay-frame">Recorded book frame</label><input id="replay-frame" type="range" min="0" max="0" value="0" disabled><button id="replay-forward" class="secondary-button" disabled aria-label="Next recorded frame">→</button><button id="replay-inspect" class="text-button" disabled>Inspect frame evidence ↗</button></div>
+        <div id="replay-frame-note" class="context-strip">No frame selected.</div>
+        <div class="table-scroll" id="timeline-table" hidden><table><thead><tr><th>Original receipt</th><th>Exchange event time</th><th>Event</th><th>Sequence / trade</th><th>Provenance</th></tr></thead><tbody id="timeline-rows"></tbody></table></div>
+        <div class="panel-footer"><span id="timeline-status">Replay reads the journal without changing live state.</span><button id="timeline-next" class="secondary-button" disabled>Next events</button></div>
+        <div id="depth-metrics" class="radar-grid"></div>
+        <div class="impact-panel"><div><h3>Displayed execution cost</h3><p>Static book sweep for the selected instrument. Partial depth stays partial.</p></div><div class="research-controls"><label>Side<select id="impact-side"><option value="buy">Buy</option><option value="sell">Sell</option></select></label><label>Base quantity<input id="impact-quantity" type="number" min="0.00000001" step="any" value="1"></label><label>Depth participation<input id="impact-participation" type="number" min="0.000001" max="1" step="any" value="0.01"></label><button id="impact-run" class="secondary-button">Estimate displayed cost</button></div><div id="impact-result" class="context-strip" role="status">Requires a fresh reconstructed book.</div></div>
+      </section>
+
+      <section class="panel feature-panel" id="price-discovery">
+        <div class="panel-heading"><div><div class="eyebrow">WHERE OBSERVATIONS AGREE</div><h2>Cross-venue price discovery</h2><p>Same-quote prices, executed-flow agreement and observed volume migration</p></div><span class="pill neutral">DESCRIPTIVE</span></div>
+        <div class="context-strip">USD, USDT and USDC stay separate. Lead/lag uses local receipt times and can reflect batching or network differences.</div>
+        <div id="cross-venue-groups" class="registry-grid comparison-grid"></div>
+        <div class="compact-empty" id="cross-venue-empty"><h3>Waiting for comparable venues</h3><p>Enable additional public feeds to compare the same base asset, quote asset and instrument type.</p></div>
+        <div id="basis-rows" class="context-strip">No contemporaneous spot/perpetual basis available.</div>
+        <div class="panel-footer"><span id="cross-venue-excluded">Fresh, synchronized prices only.</span><a href="/api/price-discovery" target="_blank" rel="noopener">Comparison evidence ↗</a></div>
+      </section>
+
+      <section class="panel feature-panel" id="opportunity-memory">
+        <div class="panel-heading"><div><div class="eyebrow">A PERMANENT RESEARCH RECORD</div><h2>Market Opportunity Memory</h2><p>Expansions, failed breakouts, prior observations and original detection evidence</p></div><span class="count-badge" id="memory-count">0</span></div>
+        <div class="research-controls"><label>Outcome<select id="memory-outcome"><option value="">All observed outcomes</option><option value="expansion">Expansion</option><option value="failed_breakout">Failed breakout</option><option value="control">Control</option><option value="censored">Censored</option></select></label><label>Canonical symbol<input id="memory-symbol" placeholder="e.g. BTC/USDT" maxlength="80"></label><label>Event family<input id="memory-family" placeholder="e.g. E4" maxlength="80"></label><label>Regime<select id="memory-regime"><option value="">All records</option><option value="unknown">Unknown / unavailable</option></select></label><button id="memory-refresh" class="secondary-button">Read memory</button></div>
+        <div id="memory-summary" class="context-strip">No forensic jobs have run. The real-data gate is required before building outcome records.</div>
+        <div class="table-scroll"><table><thead><tr><th>Instrument</th><th>Observed event</th><th>Family</th><th>Outcome horizon</th><th>Regime evidence</th><th>Recorded anchor</th></tr></thead><tbody id="memory-rows"></tbody></table></div>
+        <div class="compact-empty" id="memory-empty"><h3>No opportunity records match this view</h3><p>After validating real observations, the explicit forensic queue creates 24h, 12h, 4h, 1h and immediate precursor reports. Missing monitoring evidence is never labelled a proven strategy miss.</p></div>
+        <div class="panel-footer"><span id="memory-page">Permanent records · paginated queries</span><div class="pagination"><button id="memory-prev" class="secondary-button" disabled>Previous</button><button id="memory-next" class="secondary-button" disabled>Next</button></div></div>
       </section>
 
       <section class="panel feature-panel" id="liquidity">

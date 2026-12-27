@@ -1,0 +1,35 @@
+{
+  "validation_date": "2026-12-27",
+  "validation_kind": "bounded_read_only_public_protocol_observation",
+  "method": "One configured symbol per venue. Real public metadata, websocket frames and Binance REST snapshot passed through OrderBookEngine. Each collector stopped after five verified projections; overall timeout was 25 seconds. No trading engine, strategy search or archive write was invoked.",
+  "synthetic": false,
+  "strategies_evaluated": 0,
+  "orders_submitted": 0,
+  "raw_market_archive_created": false,
+  "venues": [
+    {
+      "venue": "binance",
+      "symbol": "BTC/USDT",
+      "counts": {"universe": 1, "quality": 1, "book_delta": 48, "candle": 1, "trade": 38, "book_snapshot": 1, "verified_projection": 5},
+      "errors": [],
+      "transport_state": "stopped",
+      "last_error": null,
+      "final_book": {"status": "synchronized", "bid_levels": 5002, "ask_levels": 5001, "sequence": 106114119580, "checksum_verified": null, "full_depth_known": false, "snapshot_depth_limit": 5000}
+    },
+    {
+      "venue": "delta",
+      "symbol": "BTC/USD:PERP",
+      "counts": {"universe": 1, "quality": 2, "book_snapshot": 1, "verified_projection": 5, "book_delta": 4},
+      "errors": [],
+      "transport_state": "stopped",
+      "last_error": null,
+      "final_book": {"status": "synchronized", "bid_levels": 3000, "ask_levels": 2088, "sequence": 7786633, "checksum_verified": true, "full_depth_known": true, "snapshot_depth_limit": null}
+    }
+  ],
+  "limitations": [
+    "This short run checks connectivity, bootstrap, units, sequence handling and live reconstruction only.",
+    "Binance levels outside the initial bounded snapshot remain potentially unknown even when changed deeper levels are retained.",
+    "Delta full_depth_known refers to the provider-advertised all-level snapshot accepted within the local cap; it is not hidden liquidity.",
+    "No claim is made about sustained operational reliability, data completeness before this observation, predictive accuracy or profitability."
+  ]
+}

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Awaitable, Callable
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 import hashlib
@@ -111,12 +112,44 @@ def retry_after(value: str | None, default: float = 60.0) -> float:
     return default
 
 
+@asynccontextmanager
+async def public_websocket(uri: str, **options):
+    """Finish a bounded opening handshake before closing a cancelled collector.
+
+    Cancelling an HTTP-proxy CONNECT while it is opening can leave its transport
+    receiving into a cancelled response future. Shield only the opening phase;
+    on shutdown, await its existing open_timeout and close any opened socket.
+    This preserves configured proxies, TLS verification and normal cancellation
+    once the connection is in use. No connection continues after cleanup.
+    """
+    connection = websockets.connect(uri, **options)
+    opening = asyncio.create_task(connection.__aenter__())
+    try:
+        websocket = await asyncio.shield(opening)
+    except asyncio.CancelledError:
+        try:
+            await opening
+        except Exception:
+            pass  # The bounded handshake failed; consume its terminal result.
+        else:
+            await connection.__aexit__(None, None, None)
+        raise
+    try:
+        yield websocket
+    finally:
+        await connection.__aexit__(None, None, None)
+
+
 class PublicHTTP:
     """Restricted public GET client with per-instance pacing and server cooldowns."""
 
     PATHS = {
-        "https://data-api.binance.vision": {"/api/v3/exchangeInfo", "/api/v3/klines", "/api/v3/time"},
-        "https://api.india.delta.exchange": {"/v2/products"},
+        "https://data-api.binance.vision": {"/api/v3/exchangeInfo", "/api/v3/klines", "/api/v3/time", "/api/v3/depth"},
+        "https://api.india.delta.exchange": {"/v2/products", "/v2/history/candles"},
+        "https://www.okx.com": {"/api/v5/public/instruments"},
+        "https://api.bybit.com": {"/v5/market/instruments-info"},
+        "https://api.exchange.coinbase.com": {"/products"},
+        "https://www.deribit.com": {"/api/v2/public/get_instruments"},
         "https://api.geckoterminal.com": {"/api/v2/networks/new_pools", "/api/v2/networks/trending_pools"},
     }
 
@@ -133,7 +166,7 @@ class PublicHTTP:
             raise ValueError("Endpoint is not in the public read-only allowlist")
         if self.client is None:
             async with httpx.AsyncClient(timeout=12.0, follow_redirects=False,
-                                         headers={"User-Agent": "Apex-Free-Intelligence/0.2"}) as client:
+                                         headers={"User-Agent": "Apex-Free-Intelligence/0.3"}) as client:
                 self.client = client
                 try:
                     return await self.get_json(path, params)
@@ -193,7 +226,7 @@ class StreamingCollector:
                 if not self.status["symbols"]:
                     self.status["state"] = "disabled"
                     return
-                async with websockets.connect(self.websocket_url(), open_timeout=12,
+                async with public_websocket(self.websocket_url(), open_timeout=12,
                                                close_timeout=3, ping_interval=20,
                                                ping_timeout=5, max_size=2_000_000,
                                                max_queue=64) as websocket:

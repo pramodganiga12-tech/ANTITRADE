@@ -10,8 +10,39 @@
     "BTCUSD",
     "ETHUSD"
   ],
+  "okx_symbols": [
+    "BTC-USDT",
+    "ETH-USDT"
+  ],
+  "bybit_symbols": [
+    "BTCUSDT",
+    "ETHUSDT"
+  ],
+  "coinbase_symbols": [
+    "BTC-USD",
+    "ETH-USD"
+  ],
+  "deribit_symbols": [
+    "BTC-PERPETUAL",
+    "ETH-PERPETUAL"
+  ],
   "enable_binance": true,
   "enable_delta": true,
+  "enable_okx": false,
+  "enable_bybit": false,
+  "enable_coinbase": false,
+  "enable_deribit": false,
+  "enable_incremental_books": true,
+  "orderbook_snapshot_depth": 5000,
+  "orderbook_max_levels_per_side": 10000,
+  "orderbook_max_buffered_deltas": 2000,
+  "orderbook_projection_depth": 20,
+  "replay_event_budget": 100000,
+  "forensics_event_budget": 100000,
+  "cross_venue_window_seconds": 120,
+  "cross_venue_max_skew_ms": 2000,
+  "microstructure_sample_ms": 1000,
+  "microstructure_history_samples": 300,
   "max_symbols": 8,
   "stale_after_ms": 15000,
   "max_event_lag_ms": 5000,

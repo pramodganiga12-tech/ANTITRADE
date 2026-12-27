@@ -23,7 +23,7 @@ PRODUCT = {"id": 27, "symbol": "BTCUSD", "underlying_asset": {"symbol": "BTC"},
 
 
 def binance_collector() -> BinanceCollector:
-    collector = BinanceCollector(Settings(binance_symbols=["BTCUSDT"]))
+    collector = BinanceCollector(Settings(binance_symbols=["BTCUSDT"], enable_incremental_books=False))
     collector.symbols = {"BTCUSDT": {"symbol": "BTC/USDT", "quantity_verified": True}}
     return collector
 
@@ -34,7 +34,7 @@ def binance_trade(identity=1, maker=False) -> dict:
 
 
 def delta_collector() -> DeltaCollector:
-    collector = DeltaCollector(Settings(delta_symbols=["BTCUSD"]))
+    collector = DeltaCollector(Settings(delta_symbols=["BTCUSD"], enable_incremental_books=False))
     collector.symbols = {"BTCUSD": normalize_product(PRODUCT)}
     return collector
 

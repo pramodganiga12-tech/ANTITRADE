@@ -8,7 +8,7 @@ from pathlib import Path
 import re
 from typing import Any
 
-from .models import Settings
+from .models import Settings, VENUES
 
 
 def validate_settings(settings: Settings) -> Settings:
@@ -18,7 +18,8 @@ def validate_settings(settings: Settings) -> Settings:
         raise ValueError("The local dashboard must bind to localhost")
     if not isinstance(settings.database_path, str) or not settings.database_path.strip():
         raise ValueError("database_path must be a nonempty local path")
-    for name in ("enable_binance", "enable_delta", "enable_advanced_intelligence",
+    for name in ("enable_binance", "enable_delta", "enable_okx", "enable_bybit", "enable_coinbase", "enable_deribit",
+                 "enable_incremental_books", "enable_advanced_intelligence",
                  "enable_history_seed", "enable_discovery", "enable_dex_discovery",
                  "auto_rotate_symbols", "enable_autonomous_research"):
         if type(getattr(settings, name)) is not bool:
@@ -35,6 +36,11 @@ def validate_settings(settings: Settings) -> Settings:
         "discovery_interval_seconds": (60, 86400), "rotation_interval_seconds": (120, 86400),
         "research_interval_seconds": (60, 86400),
         "liquidity_window_seconds": (10, 3600), "liquidity_alert_cooldown_seconds": (10, 86400),
+        "orderbook_snapshot_depth": (5, 7500), "orderbook_max_levels_per_side": (20, 100000),
+        "orderbook_max_buffered_deltas": (10, 100000), "orderbook_projection_depth": (1, 20),
+        "replay_event_budget": (100, 1000000), "forensics_event_budget": (100, 1000000),
+        "cross_venue_window_seconds": (30, 3600), "cross_venue_max_skew_ms": (100, 15000),
+        "microstructure_sample_ms": (100, 60000), "microstructure_history_samples": (30, 3600),
     }
     for name, (lo, hi) in ranges.items():
         value = getattr(settings, name)
@@ -47,6 +53,8 @@ def validate_settings(settings: Settings) -> Settings:
             raise ValueError(f"{name} must be a positive integer")
     if settings.auto_rotate_symbols and not settings.enable_discovery:
         raise ValueError("Automatic rotation requires discovery")
+    if settings.orderbook_max_levels_per_side < settings.orderbook_snapshot_depth:
+        raise ValueError("orderbook_max_levels_per_side must hold the requested bootstrap snapshot")
     if settings.research_min_trades < 10 or settings.research_min_paper_observations < 20:
         raise ValueError("Research requires at least 10 historical trades and 20 prospective observations")
     if settings.auto_rotate_symbols and settings.rotation_interval_seconds < settings.baseline_window_seconds:
@@ -68,7 +76,7 @@ def validate_settings(settings: Settings) -> Settings:
     if settings.paper_order_quote > settings.paper_initial_cash:
         raise ValueError("paper_order_quote cannot exceed the starting paper balance")
     total = 0
-    for venue in ("binance", "delta"):
+    for venue in VENUES:
         value = getattr(settings, f"{venue}_symbols")
         if not isinstance(value, list) or not all(isinstance(s, str) and re.fullmatch(r"[A-Z0-9_-]{3,40}", s) for s in value):
             raise ValueError(f"{venue}_symbols must be a list of uppercase exchange symbols")
@@ -94,7 +102,8 @@ def load_settings(path: str | Path | None = None, *, offline: bool = False) -> S
             raise ValueError(f"Unknown configuration keys: {', '.join(sorted(unknown))}")
     settings = Settings(**data)
     if offline:
-        settings.enable_binance = settings.enable_delta = False
+        for venue in VENUES:
+            setattr(settings, "enable_" + venue, False)
         settings.enable_history_seed = settings.enable_discovery = settings.enable_dex_discovery = False
         settings.auto_rotate_symbols = settings.enable_autonomous_research = False
     return validate_settings(settings)

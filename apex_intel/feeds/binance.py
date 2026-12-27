@@ -1,14 +1,16 @@
-"""Binance Spot public JSON streams with bounded, full top-20 snapshots.
+"""Binance Spot snapshot-plus-diff capture, with optional v0.2 top-20 mode.
 
-Snapshot messages have no exchange timestamp. Their observation time is explicitly
-marked receive-only, and sequence IDs are never treated as consecutive deltas.
+Raw diffs are journaled while the REST snapshot request runs. Reconstruction,
+including the mandatory snapshot/range bridge, belongs to OrderBookEngine.
 """
 from __future__ import annotations
 
 import asyncio
+from contextlib import suppress
 import time
 from typing import Any
 from urllib.parse import quote
+from uuid import uuid4
 
 import httpx
 
@@ -74,8 +76,20 @@ class BinanceCollector(StreamingCollector):
         self._metadata_at = 0.0
         self._last_trade: dict[str, int] = {}
         self._last_book: dict[str, int] = {}
+        self.incremental = getattr(settings, "enable_incremental_books", True)
+        self._epoch_id = uuid4().hex
+        self._first_depth: dict[str, asyncio.Event] = {}
+        self._first_update: dict[str, int] = {}
+        self._last_depth: dict[str, int] = {}
+        self._bootstrap_task: asyncio.Task | None = None
+        self._close_task: asyncio.Task | None = None
+        self._socket = None
+        self._emit: Emit | None = None
+        self._stop: asyncio.Event | None = None
+        self._resync_requested = False
 
     async def prepare(self, emit: Emit, stop: asyncio.Event) -> None:
+        self._emit, self._stop = emit, stop
         if not self.native_symbols:
             self.status["symbols"] = []
             return
@@ -96,11 +110,112 @@ class BinanceCollector(StreamingCollector):
                                 "observed_ts_ms": timestamp, "historical_universe": False}))
 
     def websocket_url(self) -> str:
+        depth_channel = "depth@100ms" if self.incremental else "depth20"
         streams = [f"{symbol.lower()}@{channel}"
-                   for symbol in self.native_symbols for channel in ("aggTrade", "depth20", "kline_1m")]
+                   for symbol in self.native_symbols for channel in ("aggTrade", depth_channel, "kline_1m")]
         return WS_ORIGIN + "/stream?streams=" + "/".join(quote(s, safe="@_") for s in streams)
 
+    async def subscribe(self, websocket) -> None:
+        await self._cancel_bootstrap()
+        await self._cancel_close()
+        self._socket = websocket
+        self._epoch_id = uuid4().hex
+        self._resync_requested = False
+        self._last_book.clear()
+        self._last_depth.clear()
+        self._first_update.clear()
+        self._first_depth = {native: asyncio.Event() for native in self.native_symbols}
+        if self.incremental:
+            self._bootstrap_task = asyncio.create_task(self._bootstrap(self._epoch_id))
+
+    async def _cancel_bootstrap(self) -> None:
+        if self._bootstrap_task is not None:
+            self._bootstrap_task.cancel()
+            with suppress(asyncio.CancelledError):
+                await self._bootstrap_task
+            self._bootstrap_task = None
+
+    async def run(self, emit: Emit, stop: asyncio.Event) -> None:
+        try:
+            await super().run(emit, stop)
+        finally:
+            await self._cancel_bootstrap()
+            await self._cancel_close()
+            self._socket = None
+
+    async def _cancel_close(self) -> None:
+        if self._close_task is not None:
+            self._close_task.cancel()
+            with suppress(asyncio.CancelledError, Exception):
+                await self._close_task
+            self._close_task = None
+
+    def request_resync(self, symbol: str = "*") -> None:
+        """A runtime checksum/sequence failure invalidates the connection epoch."""
+        self._resync_requested = True
+        if self._socket is not None:
+            try:
+                loop = asyncio.get_running_loop()
+            except RuntimeError:
+                return
+            if self._close_task is None or self._close_task.done():
+                self._close_task = loop.create_task(self._socket.close(code=1012, reason="Public book resynchronization"))
+
+    async def _bootstrap(self, epoch: str) -> None:
+        api = PublicHTTP(REST_ORIGIN, stop=self._stop)
+        try:
+            async with asyncio.TaskGroup() as group:
+                for native in self.native_symbols:
+                    group.create_task(self._bootstrap_symbol(native, epoch, api))
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            if epoch == self._epoch_id and self._emit and not (self._stop and self._stop.is_set()):
+                diagnostic = quality(self.venue, "BOOK_BOOTSTRAP_FAILED",
+                                     f"Snapshot bootstrap failed: {type(exc).__name__}: {str(exc)[:250]}")
+                diagnostic.payload.update({"channel": "book", "resync_required": True, "epoch_id": epoch})
+                await self._emit(diagnostic)
+                self.request_resync()
+
+    async def _bootstrap_symbol(self, native: str, epoch: str, api: PublicHTTP) -> None:
+        # Waiting for an actually received diff proves the stream is buffering
+        # before the REST request. The common reader continues emitting raw data.
+        await asyncio.wait_for(self._first_depth[native].wait(), timeout=30.0)
+        limit = int(getattr(self.settings, "orderbook_snapshot_depth", 5_000))
+        for _ in range(4):
+            response = await api.get_json("/api/v3/depth", {"symbol": native, "limit": limit})
+            received = now_ms()
+            if epoch != self._epoch_id or self._resync_requested or self.status["state"] != "connected":
+                return
+            sequence = integer(response["lastUpdateId"])
+            if sequence < self._first_update[native]:
+                continue  # Official bootstrap rule: REST snapshot is behind the first received U.
+            event = self.snapshot_event(native, response, received)
+            if self._emit:
+                await self._emit(event)
+            return
+        raise ConnectionError("Binance REST snapshot did not catch up with the buffered stream")
+
+    def snapshot_event(self, native: str, response: dict, received_ts_ms: int) -> MarketEvent:
+        """Normalize the real REST response; never invent its exchange timestamp."""
+        sequence = integer(response["lastUpdateId"])
+        metadata = self.symbols[native]
+        payload = {"bids": response["bids"], "asks": response["asks"], "sequence": sequence,
+                   "action": "snapshot", "sequence_policy": "range", "epoch_id": self._epoch_id,
+                   "snapshot_depth_limit": int(getattr(self.settings, "orderbook_snapshot_depth", 5_000)),
+                   "snapshot_complete": False, "depth_scope": "bounded_rest_snapshot_plus_diff",
+                   "quantity_multiplier": "1", "quantity_verified": True, "quantity_conversion": "base",
+                   "native_symbol": native, "base_asset": metadata.get("base_asset"),
+                   "quote_asset": metadata.get("quote_asset"), "market_type": "spot",
+                   "event_time_verified": False, "timestamp_source": "receive_only",
+                   "exchange_timestamp_available": False, "checksum_available": False,
+                   "bootstrap_requires_bridge": True, "raw": response}
+        return MarketEvent(f"binance:snapshot:{native}:{self._epoch_id}:{sequence}", self.venue,
+                           metadata["symbol"], "book_snapshot", received_ts_ms, received_ts_ms, payload)
+
     def parse_message(self, message: dict, received_ts_ms: int) -> list[MarketEvent]:
+        if self._resync_requested:
+            raise ConnectionError("Binance book resynchronization requested")
         if "code" in message:
             raise ValueError(f"Binance stream error: {message.get('code')} {message.get('msg', '')}")
         stream, data = message.get("stream", ""), message.get("data", message)
@@ -123,9 +238,11 @@ class BinanceCollector(StreamingCollector):
                 raise ValueError("Buyer-maker flag is not boolean")
             stamp = integer(data["T"], minimum=1)
             if previous is not None and trade_id != previous + 1:
-                events.append(quality(self.venue, "TRADE_SEQUENCE_GAP",
-                                      f"Aggregate trade IDs jumped from {previous} to {trade_id}; rolling evidence reset",
-                                      symbol=symbol, timestamp=received_ts_ms))
+                diagnostic = quality(self.venue, "TRADE_SEQUENCE_GAP",
+                    f"Aggregate trade IDs jumped from {previous} to {trade_id}; rolling trade evidence reset",
+                    symbol=symbol, timestamp=received_ts_ms)
+                diagnostic.payload.update({"channel": "trades", "resync_required": False})
+                events.append(diagnostic)
             payload = {"price": price, "quantity": quantity,
                        "quote_quantity": finite_number(price * quantity, positive=True),
                        "side": "sell" if data["m"] else "buy", "trade_id": str(trade_id),
@@ -135,7 +252,35 @@ class BinanceCollector(StreamingCollector):
             events.append(MarketEvent(f"binance:trade:{native}:{trade_id}", self.venue, symbol,
                                       "trade", stamp, received_ts_ms, payload))
             self._last_trade[native] = trade_id
-        elif "lastUpdateId" in data and "bids" in data and "asks" in data:
+        elif data.get("e") == "depthUpdate" and self.incremental:
+            first, sequence = integer(data["U"]), integer(data["u"])
+            if first > sequence:
+                raise ValueError("Binance first update ID exceeds final update ID")
+            previous = self._last_depth.get(native)
+            if previous is not None and first > previous + 1:
+                self.request_resync(symbol)
+                diagnostic = quality(self.venue, "BOOK_SEQUENCE_GAP", "Binance diff stream missed an update range",
+                                     symbol=symbol, timestamp=received_ts_ms)
+                diagnostic.payload.update({"channel": "book", "resync_required": True,
+                                           "epoch_id": self._epoch_id})
+                # Preserve the offending raw frame too: the journal explains the gap.
+                events.append(diagnostic)
+            if native not in self._first_update:
+                self._first_update[native] = first
+                self._first_depth.setdefault(native, asyncio.Event()).set()
+            self._last_depth[native] = max(previous or 0, sequence)
+            metadata = self.symbols[native]
+            stamp = integer(data["E"], minimum=1)
+            payload = {"bids": data["b"], "asks": data["a"], "first_sequence": first, "sequence": sequence,
+                       "action": "update", "sequence_policy": "range", "epoch_id": self._epoch_id,
+                       "quantity_multiplier": "1", "quantity_verified": True, "quantity_conversion": "base",
+                       "native_symbol": native, "base_asset": metadata.get("base_asset"),
+                       "quote_asset": metadata.get("quote_asset"), "market_type": "spot",
+                       "event_time_verified": True, "timestamp_source": "exchange_publish",
+                       "exchange_timestamp_available": True, "checksum_available": False, "raw": data}
+            events.append(MarketEvent(f"binance:delta:{native}:{self._epoch_id}:{first}:{sequence}", self.venue,
+                                      symbol, "book_delta", stamp, received_ts_ms, payload))
+        elif "lastUpdateId" in data and "bids" in data and "asks" in data and not self.incremental:
             sequence = integer(data["lastUpdateId"])
             previous = self._last_book.get(native)
             if previous is not None and sequence < previous:

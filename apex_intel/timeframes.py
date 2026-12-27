@@ -86,9 +86,14 @@ def event_bar(event: MarketEvent) -> tuple[str, dict[str, Any]]:
     result = {key: getattr(parsed, key) for key in ("open", "high", "low", "close", "volume", "quote_volume")}
     result.update(open_ts_ms=start, end_ts_ms=end, close_ts_ms=end - 1, closed=True, interval=interval,
                   received_ts_ms=event.received_ts_ms, event_ts_ms=event.event_ts_ms,
-                  event_id=event.event_id, source=event.source, native=True,
+                  event_id=event.event_id, source=event.source, native=payload.get("native_bar", True) is not False,
                   origin="historical_display" if event.kind == "history_candle" else "observed_closed_bar",
-                  component_bars=1)
+                  component_bars=payload.get("component_bars", 1),
+                  component_event_ids=payload.get("component_event_ids", []),
+                  derived_from_interval=payload.get("derived_from_interval"),
+                  quantity_verified=payload.get("quantity_verified"),
+                  volume_unit=payload.get("volume_unit", "base" if payload.get("quantity_verified") is True else "unknown"),
+                  volume_unit_note=payload.get("volume_unit_note"))
     return interval, result
 
 
@@ -261,6 +266,11 @@ class MultiTimeframeEngine:
                 partial.bar["quote_volume"] = old_quote + new_quote if old_quote is not None and new_quote is not None else None
             partial.bar["received_ts_ms"] = max(partial.bar["received_ts_ms"], bar["received_ts_ms"])
             partial.bar["event_ts_ms"] = max(partial.bar["event_ts_ms"], bar["event_ts_ms"])
+            if bar.get("quantity_verified") is False:
+                partial.bar["quantity_verified"] = False
+            if partial.bar.get("volume_unit") != bar.get("volume_unit"):
+                partial.bar["volume_unit"] = "mixed_unverified"
+                partial.bar["quantity_verified"] = False
             if partial.bar["source"] != bar["source"]:
                 partial.bar["source"] = "mixed"
             partial.count += 1
@@ -287,6 +297,11 @@ class MultiTimeframeEngine:
     def _analyze(self, bars: list[dict[str, Any]]) -> dict[str, Any]:
         indicators = {spec["name"]: self.registry.compute(spec["name"], bars)
                       for spec in self.registry.list_specs()}
+        if any(bar.get("quantity_verified") is False for bar in bars):
+            for spec in self.registry.list_specs():
+                if spec["category"] == "volume":
+                    indicators[spec["name"]].update(status="unavailable", values={},
+                        reason="Historical volume units are not verified; price-only analysis remains available")
         # These are explicit parameter variants, not extra registry identities.
         indicators["ema_20"] = self.registry.compute("ema", bars, period=20)
         indicators["ema_50"] = self.registry.compute("ema", bars, period=50)
@@ -357,8 +372,9 @@ class MultiTimeframeEngine:
                     analysis.update(status="stale", direction_as_of_last_bar=analysis["direction"],
                                     direction="unavailable", reason="Latest complete interval is missing; last available indicators are historical context")
                 partial = market.partials.get(interval)
-                public_bar = None if last is None else {key: last[key] for key in
-                    ("open_ts_ms", "close_ts_ms", "open", "high", "low", "close", "volume", "source", "native", "origin")}
+                public_bar = None if last is None else {key: last.get(key) for key in
+                    ("open_ts_ms", "close_ts_ms", "open", "high", "low", "close", "volume", "source", "native", "origin",
+                     "quantity_verified", "volume_unit", "volume_unit_note", "component_bars", "derived_from_interval", "component_event_ids")}
                 analysis.update(interval=interval, bars_stored=len(visible), contiguous_bars=len(bars),
                                 retained_bar_budget=self.bar_budget, bar=public_bar,
                                 last_close_ts_ms=last["close_ts_ms"] if last else None,
@@ -367,6 +383,7 @@ class MultiTimeframeEngine:
                                 quality={"gaps_in_retained_history": gaps, "conflicting_intervals": len(frame.conflicts),
                                          "rejected_bars": frame.rejected_bars, "incomplete_groups": frame.incomplete_groups,
                                          "partial_group_complete_so_far": partial.valid if partial else None,
+                                         "volume_units_verified": bool(bars) and all(bar.get("quantity_verified") is True for bar in bars),
                                          "stale": stale, "last_error": frame.last_error},
                                 evidence_range={"first_event_id": bars[0]["event_id"] if bars else None,
                                                 "last_event_id": last["event_id"] if last else None,

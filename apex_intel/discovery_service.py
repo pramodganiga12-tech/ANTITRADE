@@ -5,10 +5,10 @@ import asyncio
 from typing import Awaitable, Callable
 
 from .discovery import DiscoveryStore
-from .feeds import discover_binance_symbols, discover_delta_products
+from .feeds import discover_binance_symbols, discover_delta_products, discovery_functions
 from .feeds.common import Emit, pause
 from .feeds.gecko import GeckoDiscovery
-from .models import MarketEvent, Settings, now_ms
+from .models import MarketEvent, Settings, VENUES, now_ms
 
 
 class DiscoveryService:
@@ -24,8 +24,12 @@ class DiscoveryService:
     async def _cex(self, venue: str) -> None:
         self.provider_status(venue, status="refreshing")
         try:
-            rows = (await discover_binance_symbols(quote_assets=None, stop=self.stop) if venue == "binance"
-                    else await discover_delta_products(stop=self.stop))
+            if venue == "binance":
+                rows = await discover_binance_symbols(quote_assets=None, stop=self.stop)
+            elif venue == "delta":
+                rows = await discover_delta_products(stop=self.stop)
+            else:
+                rows = await discovery_functions()[venue](stop=self.stop)
             stamp = now_ms()
             await self.emit(MarketEvent(f"{venue}:discovery:{stamp}", venue, "*", "universe", stamp, stamp,
                 {"markets": rows, "subscribed": [], "complete_scope": True,
@@ -37,7 +41,7 @@ class DiscoveryService:
             self.provider_status(venue, status="error", error=f"{type(exc).__name__}: {str(exc)[:240]}")
 
     async def cycle(self) -> dict:
-        venues = [name for name in ("binance", "delta") if getattr(self.settings, "enable_" + name)]
+        venues = [name for name in VENUES if getattr(self.settings, "enable_" + name)]
         await asyncio.gather(*(self._cex(venue) for venue in venues))
         if not self.settings.enable_dex_discovery:
             self.provider_status("geckoterminal", status="disabled")

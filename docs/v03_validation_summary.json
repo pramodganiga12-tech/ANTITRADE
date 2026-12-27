@@ -1,0 +1,17 @@
+{
+  "version": "0.3.0",
+  "date_ist": "2026-12-27",
+  "python_tests_passed": 536,
+  "python_suite_seconds": 7.143,
+  "dashboard_checks_passed": 27,
+  "dashboard_checks_failed": 0,
+  "real_local_http_snapshot_checked": true,
+  "native_browser_visual_validation": false,
+  "public_api_read_checks": 16,
+  "public_live_valid_books": 5,
+  "bybit_live_access": "HTTP 403",
+  "compile_and_syntax_checks": "passed",
+  "diff_check": "passed",
+  "real_strategy_search_executed": false,
+  "new_runtime_dependencies": false
+}

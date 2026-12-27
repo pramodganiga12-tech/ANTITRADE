@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ui-test-tools/
+node_modules/
+*.egg-info/
+build/
+dist/
+data/
+*.sqlite3*
+config.json
+.env

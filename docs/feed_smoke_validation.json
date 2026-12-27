@@ -1,0 +1,41 @@
+{
+  "verification_date": "2026-12-27",
+  "duration_seconds": 25,
+  "stored_market_data": false,
+  "strategy_search_executed": false,
+  "validation_scope": "Short-run public metadata and live trade/book/ticker connectivity; BTC and ETH only",
+  "venues": {
+    "binance": {
+      "collector": {
+        "last_error": null,
+        "last_message_ts_ms": 1798341507731,
+        "reconnects": 0,
+        "state": "stopped",
+        "symbols": ["BTC/USDT", "ETH/USDT"]
+      },
+      "errors": [],
+      "live_market_frames_observed": true,
+      "observed_counts": {"book": 36, "quality": 1, "trade": 245, "universe": 1}
+    },
+    "delta": {
+      "collector": {
+        "last_error": null,
+        "last_message_ts_ms": 1798341507672,
+        "reconnects": 0,
+        "state": "stopped",
+        "symbols": ["BTC/USD:PERP", "ETH/USD:PERP"]
+      },
+      "errors": [],
+      "live_market_frames_observed": true,
+      "observed_counts": {"book": 39, "quality": 2, "ticker": 4, "trade": 31, "universe": 1}
+    }
+  },
+  "separate_delta_timestamp_observation": {
+    "book_frames": 49,
+    "frames_with_last_update_later_than_publish": 3,
+    "positive_skew_microseconds": [7426, 6630, 5106],
+    "minimum_last_update_minus_publish_microseconds": -457840,
+    "maximum_last_update_minus_publish_microseconds": 7426,
+    "implementation_followup": "Preserve both timestamps and bound positive book clock skew using configured max_clock_skew_ms; regression-tested"
+  }
+}

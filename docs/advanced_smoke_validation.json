@@ -1,0 +1,637 @@
+{
+  "validation": "Real public API and advanced runtime smoke",
+  "started_ts_ms": 1798342898501,
+  "completed_ts_ms": 1798342973912,
+  "requested_seconds": 75,
+  "api_statuses": {
+    "status": 200,
+    "snapshot": 200,
+    "technical": 200,
+    "indicators": 200,
+    "liquidity": 200,
+    "scanner": 200,
+    "discovery": 200,
+    "strategies": 200,
+    "experiments": 200
+  },
+  "fatal_error": null,
+  "feeds": [
+    {
+      "venue": "binance",
+      "enabled": true,
+      "status": "live",
+      "last_received_ts_ms": 1798342973823,
+      "last_event_ts_ms": 1798342973714,
+      "transport_lag_ms": 109,
+      "events": 437,
+      "last_error": null,
+      "metadata_verified": true,
+      "last_metadata_ts_ms": 1798342904320,
+      "age_ms": 15
+    },
+    {
+      "venue": "delta",
+      "enabled": true,
+      "status": "live",
+      "last_received_ts_ms": 1798342973803,
+      "last_event_ts_ms": 1798342973687,
+      "transport_lag_ms": 116,
+      "events": 374,
+      "last_error": null,
+      "metadata_verified": true,
+      "last_metadata_ts_ms": 1798342910072,
+      "age_ms": 35
+    }
+  ],
+  "pipeline": {
+    "processed": 4402,
+    "duplicates": 0,
+    "queue_depth": 0,
+    "queue_capacity": 10000,
+    "backpressure_events": 0
+  },
+  "events_by_kind": {
+    "book": 342,
+    "candle": 2,
+    "history_candle": 3584,
+    "quality": 3,
+    "ticker": 22,
+    "trade": 307,
+    "universe": 4
+  },
+  "technical": [
+    {
+      "venue": "binance",
+      "symbol": "BTC/USDT",
+      "conflict": {
+        "present": true,
+        "summary": "conflicting",
+        "bullish": [
+          "1m",
+          "4h"
+        ],
+        "bearish": [
+          "15m",
+          "1w"
+        ],
+        "neutral": [
+          "5m",
+          "1h",
+          "1d",
+          "1M"
+        ],
+        "unavailable": [],
+        "note": "Each horizon is assessed independently; disagreements are retained, not averaged into a score."
+      },
+      "timeframes": {
+        "1m": {
+          "status": "ready",
+          "bars": 240,
+          "historical_context": true,
+          "ready_indicators": 25
+        },
+        "5m": {
+          "status": "ready",
+          "bars": 240,
+          "historical_context": true,
+          "ready_indicators": 25
+        },
+        "15m": {
+          "status": "ready",
+          "bars": 240,
+          "historical_context": true,
+          "ready_indicators": 25
+        },
+        "1h": {
+          "status": "ready",
+          "bars": 240,
+          "historical_context": true,
+          "ready_indicators": 25
+        },
+        "4h": {
+          "status": "ready",
+          "bars": 240,
+          "historical_context": true,
+          "ready_indicators": 25
+        },
+        "1d": {
+          "status": "ready",
+          "bars": 240,
+          "historical_context": true,
+          "ready_indicators": 25
+        },
+        "1w": {
+          "status": "ready",
+          "bars": 240,
+          "historical_context": true,
+          "ready_indicators": 25
+        },
+        "1M": {
+          "status": "ready",
+          "bars": 112,
+          "historical_context": true,
+          "ready_indicators": 25
+        }
+      }
+    },
+    {
+      "venue": "binance",
+      "symbol": "ETH/USDT",
+      "conflict": {
+        "present": true,
+        "summary": "conflicting",
+        "bullish": [
+          "1m",
+          "4h"
+        ],
+        "bearish": [
+          "1w"
+        ],
+        "neutral": [
+          "5m",
+          "15m",
+          "1h",
+          "1d",
+          "1M"
+        ],
+        "unavailable": [],
+        "note": "Each horizon is assessed independently; disagreements are retained, not averaged into a score."
+      },
+      "timeframes": {
+        "1m": {
+          "status": "ready",
+          "bars": 240,
+          "historical_context": true,
+          "ready_indicators": 25
+        },
+        "5m": {
+          "status": "ready",
+          "bars": 240,
+          "historical_context": true,
+          "ready_indicators": 25
+        },
+        "15m": {
+          "status": "ready",
+          "bars": 240,
+          "historical_context": true,
+          "ready_indicators": 25
+        },
+        "1h": {
+          "status": "ready",
+          "bars": 240,
+          "historical_context": true,
+          "ready_indicators": 25
+        },
+        "4h": {
+          "status": "ready",
+          "bars": 240,
+          "historical_context": true,
+          "ready_indicators": 25
+        },
+        "1d": {
+          "status": "ready",
+          "bars": 240,
+          "historical_context": true,
+          "ready_indicators": 25
+        },
+        "1w": {
+          "status": "ready",
+          "bars": 240,
+          "historical_context": true,
+          "ready_indicators": 25
+        },
+        "1M": {
+          "status": "ready",
+          "bars": 112,
+          "historical_context": true,
+          "ready_indicators": 25
+        }
+      }
+    },
+    {
+      "venue": "delta",
+      "symbol": "BTC/USD:PERP",
+      "conflict": {
+        "present": false,
+        "summary": "unavailable",
+        "bullish": [],
+        "bearish": [],
+        "neutral": [],
+        "unavailable": [
+          "1m",
+          "5m",
+          "15m",
+          "1h",
+          "4h",
+          "1d",
+          "1w",
+          "1M"
+        ],
+        "note": "Each horizon is assessed independently; disagreements are retained, not averaged into a score."
+      },
+      "timeframes": {
+        "1m": {
+          "status": "unavailable",
+          "bars": 0,
+          "historical_context": false,
+          "ready_indicators": 0
+        },
+        "5m": {
+          "status": "unavailable",
+          "bars": 0,
+          "historical_context": false,
+          "ready_indicators": 0
+        },
+        "15m": {
+          "status": "unavailable",
+          "bars": 0,
+          "historical_context": false,
+          "ready_indicators": 0
+        },
+        "1h": {
+          "status": "unavailable",
+          "bars": 0,
+          "historical_context": false,
+          "ready_indicators": 0
+        },
+        "4h": {
+          "status": "unavailable",
+          "bars": 0,
+          "historical_context": false,
+          "ready_indicators": 0
+        },
+        "1d": {
+          "status": "unavailable",
+          "bars": 0,
+          "historical_context": false,
+          "ready_indicators": 0
+        },
+        "1w": {
+          "status": "unavailable",
+          "bars": 0,
+          "historical_context": false,
+          "ready_indicators": 0
+        },
+        "1M": {
+          "status": "unavailable",
+          "bars": 0,
+          "historical_context": false,
+          "ready_indicators": 0
+        }
+      }
+    },
+    {
+      "venue": "delta",
+      "symbol": "ETH/USD:PERP",
+      "conflict": {
+        "present": false,
+        "summary": "unavailable",
+        "bullish": [],
+        "bearish": [],
+        "neutral": [],
+        "unavailable": [
+          "1m",
+          "5m",
+          "15m",
+          "1h",
+          "4h",
+          "1d",
+          "1w",
+          "1M"
+        ],
+        "note": "Each horizon is assessed independently; disagreements are retained, not averaged into a score."
+      },
+      "timeframes": {
+        "1m": {
+          "status": "unavailable",
+          "bars": 0,
+          "historical_context": false,
+          "ready_indicators": 0
+        },
+        "5m": {
+          "status": "unavailable",
+          "bars": 0,
+          "historical_context": false,
+          "ready_indicators": 0
+        },
+        "15m": {
+          "status": "unavailable",
+          "bars": 0,
+          "historical_context": false,
+          "ready_indicators": 0
+        },
+        "1h": {
+          "status": "unavailable",
+          "bars": 0,
+          "historical_context": false,
+          "ready_indicators": 0
+        },
+        "4h": {
+          "status": "unavailable",
+          "bars": 0,
+          "historical_context": false,
+          "ready_indicators": 0
+        },
+        "1d": {
+          "status": "unavailable",
+          "bars": 0,
+          "historical_context": false,
+          "ready_indicators": 0
+        },
+        "1w": {
+          "status": "unavailable",
+          "bars": 0,
+          "historical_context": false,
+          "ready_indicators": 0
+        },
+        "1M": {
+          "status": "unavailable",
+          "bars": 0,
+          "historical_context": false,
+          "ready_indicators": 0
+        }
+      }
+    }
+  ],
+  "technical_resources": {
+    "active_markets": 4,
+    "market_budget": 8,
+    "bars_per_series": 240,
+    "registered_indicators": 24,
+    "capacity_rejections": 0,
+    "last_capacity_rejection": null,
+    "budget_scope": "Active display state only; no limit on market catalogue or registered indicators"
+  },
+  "history": {
+    "enabled": true,
+    "status": "complete",
+    "errors": [],
+    "started_ts_ms": 1798342898699,
+    "report": {
+      "status": "complete",
+      "events": 3584,
+      "requests": 17,
+      "intervals": [
+        {
+          "native_symbol": "BTCUSDT",
+          "symbol": "BTC/USDT",
+          "interval": "1m",
+          "bars": 240,
+          "requested_bars": 240,
+          "status": "seeded"
+        },
+        {
+          "native_symbol": "BTCUSDT",
+          "symbol": "BTC/USDT",
+          "interval": "5m",
+          "bars": 240,
+          "requested_bars": 240,
+          "status": "seeded"
+        },
+        {
+          "native_symbol": "BTCUSDT",
+          "symbol": "BTC/USDT",
+          "interval": "15m",
+          "bars": 240,
+          "requested_bars": 240,
+          "status": "seeded"
+        },
+        {
+          "native_symbol": "BTCUSDT",
+          "symbol": "BTC/USDT",
+          "interval": "1h",
+          "bars": 240,
+          "requested_bars": 240,
+          "status": "seeded"
+        },
+        {
+          "native_symbol": "BTCUSDT",
+          "symbol": "BTC/USDT",
+          "interval": "4h",
+          "bars": 240,
+          "requested_bars": 240,
+          "status": "seeded"
+        },
+        {
+          "native_symbol": "BTCUSDT",
+          "symbol": "BTC/USDT",
+          "interval": "1d",
+          "bars": 240,
+          "requested_bars": 240,
+          "status": "seeded"
+        },
+        {
+          "native_symbol": "BTCUSDT",
+          "symbol": "BTC/USDT",
+          "interval": "1w",
+          "bars": 240,
+          "requested_bars": 240,
+          "status": "seeded"
+        },
+        {
+          "native_symbol": "BTCUSDT",
+          "symbol": "BTC/USDT",
+          "interval": "1M",
+          "bars": 112,
+          "requested_bars": 240,
+          "status": "seeded"
+        },
+        {
+          "native_symbol": "ETHUSDT",
+          "symbol": "ETH/USDT",
+          "interval": "1m",
+          "bars": 240,
+          "requested_bars": 240,
+          "status": "seeded"
+        },
+        {
+          "native_symbol": "ETHUSDT",
+          "symbol": "ETH/USDT",
+          "interval": "5m",
+          "bars": 240,
+          "requested_bars": 240,
+          "status": "seeded"
+        },
+        {
+          "native_symbol": "ETHUSDT",
+          "symbol": "ETH/USDT",
+          "interval": "15m",
+          "bars": 240,
+          "requested_bars": 240,
+          "status": "seeded"
+        },
+        {
+          "native_symbol": "ETHUSDT",
+          "symbol": "ETH/USDT",
+          "interval": "1h",
+          "bars": 240,
+          "requested_bars": 240,
+          "status": "seeded"
+        },
+        {
+          "native_symbol": "ETHUSDT",
+          "symbol": "ETH/USDT",
+          "interval": "4h",
+          "bars": 240,
+          "requested_bars": 240,
+          "status": "seeded"
+        },
+        {
+          "native_symbol": "ETHUSDT",
+          "symbol": "ETH/USDT",
+          "interval": "1d",
+          "bars": 240,
+          "requested_bars": 240,
+          "status": "seeded"
+        },
+        {
+          "native_symbol": "ETHUSDT",
+          "symbol": "ETH/USDT",
+          "interval": "1w",
+          "bars": 240,
+          "requested_bars": 240,
+          "status": "seeded"
+        },
+        {
+          "native_symbol": "ETHUSDT",
+          "symbol": "ETH/USDT",
+          "interval": "1M",
+          "bars": 112,
+          "requested_bars": 240,
+          "status": "seeded"
+        }
+      ],
+      "errors": []
+    },
+    "completed_ts_ms": 1798342962769
+  },
+  "discovery": {
+    "total": 1659,
+    "venues": [
+      {
+        "venue": "binance",
+        "total": 1389,
+        "eligible": 1389
+      },
+      {
+        "venue": "delta",
+        "total": 250,
+        "eligible": 250
+      },
+      {
+        "venue": "geckoterminal",
+        "total": 20,
+        "eligible": 0
+      }
+    ],
+    "lifetime_catalogue_cap": null,
+    "scope": "Current CEX listings and provider-visible DEX new/trending pools",
+    "historical_universe": false,
+    "first_seen_is_listing_time": false,
+    "providers": {
+      "binance": {
+        "error": null,
+        "observed_ts_ms": 1798342904320,
+        "rows": 1389,
+        "status": "observed"
+      },
+      "delta": {
+        "error": null,
+        "observed_ts_ms": 1798342910050,
+        "rows": 250,
+        "status": "observed"
+      },
+      "geckoterminal": {
+        "error": null,
+        "exhaustive_global_coverage": false,
+        "last_page": 1,
+        "last_scope": "new",
+        "minimum_request_interval_seconds": 13,
+        "observed_ts_ms": 1798342912809,
+        "provider_page_limit": 10,
+        "rejected_rows": 0,
+        "request_budget": 1,
+        "rows_in_cycle": 20,
+        "status": "observed"
+      }
+    },
+    "rotation": {
+      "active": 8,
+      "capacity": 8,
+      "current_symbols": {
+        "binance": [
+          "BTCUSDT",
+          "ETHUSDT"
+        ],
+        "delta": [
+          "BTCUSD",
+          "ETHUSD"
+        ]
+      },
+      "enabled": false,
+      "policy": "Configured and paper-position pins, then least recently serviced eligible listings",
+      "proposed_ts_ms": 1798342912811,
+      "protected_symbols": {
+        "binance": [
+          "BTCUSDT",
+          "ETHUSDT"
+        ],
+        "delta": [
+          "BTCUSD",
+          "ETHUSD"
+        ]
+      },
+      "status": "ready",
+      "symbols": {
+        "binance": [
+          "BTCUSDT",
+          "ETHUSDT"
+        ],
+        "delta": [
+          "BTCUSD",
+          "ETHUSD",
+          "1000BONKUSD",
+          "1000FLOKIUSD",
+          "1000PEPEUSD",
+          "1000SATSUSD"
+        ]
+      }
+    }
+  },
+  "catalogue_total": 1659,
+  "liquidity_markets": 4,
+  "lab": {
+    "status": "DISABLED",
+    "enabled": false,
+    "schema_version": 1,
+    "hypothesis_count": 0,
+    "queued_hypothesis_count": 0,
+    "trial_count": 0,
+    "trials_by_status": {},
+    "models_by_state": {},
+    "prospective_observation_count": 0,
+    "holdouts_consumed": 0,
+    "champions": {},
+    "audit_count": 0,
+    "last_gate": null,
+    "last_cycle": null,
+    "minimum_live_coverage_days": 7,
+    "trials_per_cycle": 4,
+    "bar_budget_per_cycle": 20000,
+    "family_count": 18,
+    "lifetime_catalogue_limit": null,
+    "model_probability": null,
+    "predictive_model_trained": false,
+    "production_execution": false,
+    "blockers": [
+      "Autonomous historical research is disabled by configuration"
+    ],
+    "gate_note": "Cached structural gate result; every research cycle revalidates actual journal data before generating or testing candidates.",
+    "governance_scope": "Approval applies only to shadow research; unseen holdout and prospective paper evidence are mandatory."
+  },
+  "temporary_market_database_deleted_after_check": true,
+  "historical_strategy_search_executed": false,
+  "predictive_training_executed": false,
+  "no_live_order_api": true,
+  "long_duration_reliability_proven": false
+}

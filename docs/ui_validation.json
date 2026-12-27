@@ -1,0 +1,131 @@
+{
+  "validation": "Dashboard DOM interaction smoke",
+  "test_runtime": "Node v24.24.0; jsdom 31.3.0",
+  "runtime_dependency_added": false,
+  "fixture_policy": "Artificial snapshots are test-only; no server mutation, database insert, market claim or performance evaluation",
+  "local_api_snapshot_checked": true,
+  "native_browser_visual_validation": false,
+  "reproduction": [
+    "npm install --prefix .ui-test-tools --ignore-scripts --no-audit --no-fund jsdom@31.3.0",
+    "NODE_PATH=\"$PWD/.ui-test-tools/node_modules\" node scripts/ui_smoke.cjs",
+    "Optionally append --base-url http://127.0.0.1:8765 while the local application is running"
+  ],
+  "limitations": [
+    "No browser screenshot or layout validation",
+    "Native dialog focus/top-layer behavior uses a test shim",
+    "EventSource messages use a controlled DOM transport; API snapshot optionally comes from the real local app",
+    "Hostile-string checks verify escaped DOM structure; this is not a comprehensive browser security audit"
+  ],
+  "checks": [
+    {
+      "name": "SSE connection is registered and local clock initialized",
+      "status": "PASS"
+    },
+    {
+      "name": "Running local API snapshot renders without client errors",
+      "status": "PASS"
+    },
+    {
+      "name": "Empty state shows no invented markets, alerts or fills",
+      "status": "PASS"
+    },
+    {
+      "name": "SSE snapshot renders markets, health, queue and evidence",
+      "status": "PASS"
+    },
+    {
+      "name": "Search, venue and evidence filters compose and expose no-match state",
+      "status": "PASS"
+    },
+    {
+      "name": "Keyboard inspector opens with metrics, blockers and source IDs",
+      "status": "PASS"
+    },
+    {
+      "name": "Alert inspector opens the persistent transition record",
+      "status": "PASS"
+    },
+    {
+      "name": "Paper formatting uses backend price and fee fields, preserving unknown equity",
+      "status": "PASS"
+    },
+    {
+      "name": "Pause closes the view stream and resume reconnects without server mutations",
+      "status": "PASS"
+    },
+    {
+      "name": "Malformed SSE JSON and disconnects report a visible failure and recover",
+      "status": "PASS"
+    },
+    {
+      "name": "Research gate formatting keeps training disabled after labels become eligible",
+      "status": "PASS"
+    },
+    {
+      "name": "Hostile strings remain text in rows, alerts, inspector, errors and notices",
+      "status": "PASS"
+    },
+    {
+      "name": "Navigation updates active section state",
+      "status": "PASS"
+    },
+    {
+      "name": "Eight independent horizons retain conflict and expose closed-bar evidence",
+      "status": "PASS"
+    },
+    {
+      "name": "Liquidity radar separates observed facts, inference and expired hypotheses",
+      "status": "PASS"
+    },
+    {
+      "name": "Discovery paginates beyond stream budget and keeps token risks unverified",
+      "status": "PASS"
+    },
+    {
+      "name": "Laboratory views reveal implemented families, missing data and immutable audit records",
+      "status": "PASS"
+    },
+    {
+      "name": "Hostile discovery and registry text cannot inject markup",
+      "status": "PASS"
+    },
+    {
+      "name": "Reconstructed books expose depth boundaries and never claim cancelled volume",
+      "status": "PASS"
+    },
+    {
+      "name": "Heatmap displays only observed levels and marks unknown frames",
+      "status": "PASS"
+    },
+    {
+      "name": "Receipt-ordered event replay is inspectable without a write request",
+      "status": "PASS"
+    },
+    {
+      "name": "Cross-venue evidence keeps quote identity and causal uncertainty visible",
+      "status": "PASS"
+    },
+    {
+      "name": "Displayed impact distinguishes partial depth from a full fill",
+      "status": "PASS"
+    },
+    {
+      "name": "Opportunity memory paginates and exposes precursor evidence without labelling unknown misses",
+      "status": "PASS"
+    },
+    {
+      "name": "Offline saved symbols support historical replay without a live book",
+      "status": "PASS"
+    },
+    {
+      "name": "Research views escape hostile instrument and memory text",
+      "status": "PASS"
+    },
+    {
+      "name": "No uncaught DOM runtime errors",
+      "status": "PASS"
+    }
+  ],
+  "passed": 27,
+  "failed": 0
+}

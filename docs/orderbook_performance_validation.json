@@ -1,0 +1,47 @@
+{
+  "validation_date": "2026-12-27",
+  "synthetic": true,
+  "case": {
+    "bid_levels": 13500,
+    "ask_levels": 25600,
+    "retained_levels": 39100,
+    "measurement_band_bps": 100,
+    "measurement_returned_levels": 18000
+  },
+  "before": {
+    "profiled_wall_seconds": 0.8591712980000921,
+    "profile_calls": 1306334,
+    "algorithm": "Full string depth formatting and reparsing, repeated four-band scanning; measured before optimization in this session."
+  },
+  "after": {
+    "profiled_wall_seconds": 0.10338871000021754,
+    "unprofiled_wall_seconds": [
+      0.05843633599943132
+    ],
+    "profiled_speedup": 8.310107534935723,
+    "equivalent_metrics_to_full_depth_view": true,
+    "orderbook_sha256": "5adfafebf7324ba6281228c08f939de71ccdc976df825259c96be36e0f76c26d",
+    "microstructure_sha256": "abfd3210ccec541cb41e0267faa58c72bf8f9d2735071e06195ddc6f094615d3",
+    "precision_hardening": "Context-free descending price-key negation; shared exact finite-decimal edges; original-price membership comparisons."
+  },
+  "limitations": [
+    "Synthetic CPU case only; this does not prove sustained real-feed latency or trading performance.",
+    "Before and after used the same 39100-level synthetic prices and quantities. cProfile overhead is present in both profiled measurements.",
+    "All native book levels, sequence/checksum checks and public full-depth views remain retained. The live measurement view is bounded to its declared distance and original known coverage.",
+    "Timings are single-run observations in a shared execution environment, not a controlled hardware benchmark; host load varies. The reported speedup is the ratio for this recorded case, not a general performance guarantee."
+  ],
+  "strategies_evaluated": 0,
+  "orders_submitted": 0,
+  "previous_optimization_measurement": {
+    "profiled_wall_seconds": 0.2437052160003077,
+    "unprofiled_wall_seconds": [
+      0.1605875739996918,
+      0.135422608999761,
+      0.13339014399980442
+    ],
+    "profiled_speedup": 3.5254530539018387,
+    "equivalent_metrics_to_full_depth_view": true,
+    "orderbook_sha256": "c55bd405a53de78a34a43c38e3e188e7722a82a376bb283f85279190de2fff9a",
+    "microstructure_sha256": "2f00fd98abda34be33609db1586f51448a7eb1f71d8c23b5941dd3899267d73b"
+  }
+}
